@@ -341,6 +341,25 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  tsunami: function (el) {
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>สึนามิ: v = √(g × h)</h3>' +
+      '<label>🌊 ความลึกของน้ำทะเล <b class="bd"></b> ม.<input type="range" class="rd" min="0" max="100" value="88"></label>' +
+      '<label>📍 ระยะทางถึงชายฝั่ง <b class="bx"></b> กม.<input type="range" class="rx" min="50" max="3000" step="50" value="600"></label><div class="o"></div>';
+    var f = function () {
+      var t = +$('.rd', el).value, d = Math.round(5 * Math.pow(6000 / 5, t / 100)), x = +$('.rx', el).value;
+      if (d > 1000) d = Math.round(d / 100) * 100; else if (d > 100) d = Math.round(d / 10) * 10;
+      $('.bd', el).textContent = d.toLocaleString(); $('.bx', el).textContent = x.toLocaleString();
+      var v = Math.sqrt(9.8 * d), k = v * 3.6, H = Math.pow(4000 / d, 0.25), tm = x / k;
+      var cmp = k >= 400 ? ['✈️', 'เครื่องบินเจ็ต'] : k >= 160 ? ['🚄', 'รถไฟชินคันเซ็น'] : k >= 85 ? ['🚗', 'รถบนทางด่วน'] : k >= 40 ? ['🚙', 'รถบนถนนปกติ'] : ['🛵', 'รถจักรยานยนต์ — คนวิ่งหนีไม่ทัน'];
+      var hh = Math.min(100, H / 3 * 100);
+      $('.o', el).innerHTML = '<div class="w"><div style="font-size:30px">' + cmp[0] + '</div><b class="mitr" style="font-size:18px">' + Math.round(v) + ' ม./วินาที ≈ ' + Math.round(k).toLocaleString() + ' กม./ชม.</b> — เร็วพอ ๆ กับ' + cmp[1] +
+        '<div style="margin-top:6px">📏 ความสูงคลื่นโดยประมาณ ≈ <b>' + H.toFixed(1) + ' เท่า</b> ของความสูงในน้ำลึก 4,000 ม.</div>' +
+        '<div style="height:10px;background:#e0f2fe;border-radius:6px;margin:6px 0"><div style="height:10px;width:' + hh + '%;background:#0284c7;border-radius:6px"></div></div>' +
+        '<div>⏱️ ถ้าเดินทาง ' + x.toLocaleString() + ' กม. ที่ความลึกนี้ ใช้เวลาราว <b>' + (tm >= 1 ? tm.toFixed(1) + ' ชม.' : Math.round(tm * 60) + ' นาที') + '</b></div></div>' +
+        '<div class="small muted">ตำรา น.241–242: น้ำลึก 4,000 ม. → 200 ม./วินาที ≈ 700 กม./ชม. • น้ำตื้นลง ความเร็วลด ความสูงเพิ่มเพื่อรักษาพลังงาน • ความสูงคำนวณด้วยกฎของกรีน (H ∝ h<sup>−1/4</sup>) เป็นค่าประมาณ</div>';
+    };
+    $$('input', el).forEach(function (i) { i.oninput = f; i.onchange = f; }); f();
+  },
   surge: function (el) {
     el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>คลื่นพายุซัดฝั่ง: น้ำจะสูงเท่าไร ท่วมลึกแค่ไหน</h3>' +
       '<label>🌀 ความกดอากาศศูนย์กลางพายุ <b class="bp"></b> hPa<input type="range" class="rp" min="900" max="1005" value="960"></label>' +
