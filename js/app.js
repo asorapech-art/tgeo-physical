@@ -353,6 +353,16 @@ function zoom(src) {
 
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
+/* ภาพประกอบโจทย์: [[img:path]] ในข้อความคำถาม → แสดงภาพในทุกหน้าที่มีโจทย์ */
+function qFix(root) {
+  $$('.q', root || document).forEach(function (el) {
+    if (el.innerHTML.indexOf('[[img:') < 0) return;
+    el.innerHTML = el.innerHTML.replace(/\s*\[\[img:([^\]\s]+)\]\]/g, function (m, src) { return '<span class="qfig"><img src="' + src + '" alt="ภาพหรือตารางประกอบโจทย์"><button class="zoombtn" data-zoom="' + src + '">🔍 ขยาย</button></span>'; });
+    $$('[data-zoom]', el).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); zoom(b.dataset.zoom); }; });
+  });
+}
+function qStrip(t) { return String(t || '').replace(/\s*\[\[img:[^\]]+\]\]/g, ''); }
+try { new MutationObserver(function () { qFix(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
 var SIMS = {
   dmc: function (el) {
     var SC = {
@@ -1224,7 +1234,7 @@ function adminDash(room) {
     var weakU = U.filter(function (c) { return d.units[c].postN >= 2; }).sort(function (a, b) { return d.units[a].post / d.units[a].postN - d.units[b].post / d.units[b].postN; }).slice(0, 3);
     var unitRows = U.map(function (c) { var u = d.units[c], pre = avg(u.pre, u.preN), post = avg(u.post, u.postN), g = u.pairN ? Math.round(u.gain / u.pairN) : null;
       return '<tr><td><b>' + esc(c) + '</b><br><small class="muted">' + esc(T[c] || '') + '</small></td><td>' + u.n + '</td><td style="min-width:90px">' + bar(pre, '#94a3b8') + '</td><td style="min-width:90px">' + bar(post) + '</td><td>' + (g === null ? '-' : '<b style="color:' + (g >= 0 ? 'var(--ok)' : 'var(--earth)') + '">' + (g > 0 ? '+' : '') + g + '</b>') + '</td><td>' + (u.postN ? Math.round(u.pass * 100 / u.postN) + '%' : '-') + '</td></tr>'; }).join('');
-    var itemRows = d.items.map(function (x, i) { return '<details class="w" style="padding:8px"><summary class="small"><b style="color:var(--earth)">' + x.rate + '%</b> ตอบถูก • ' + esc(x.src || 'หน่วย ' + x.unit) + ' • ตอบ ' + x.n + ' ครั้ง</summary><div class="small" style="margin-top:6px">' + esc(x.q) + '<br><span class="muted">หน่วย ' + esc(x.unit) + ' • ก่อนเรียน ' + (x.pre === null ? '-' : x.pre + '%') + ' • หลังเรียน ' + (x.post === null ? '-' : x.post + '%') + '</span></div></details>'; }).join('');
+    var itemRows = d.items.map(function (x, i) { return '<details class="w" style="padding:8px"><summary class="small"><b style="color:var(--earth)">' + x.rate + '%</b> ตอบถูก • ' + esc(x.src || 'หน่วย ' + x.unit) + ' • ตอบ ' + x.n + ' ครั้ง</summary><div class="small" style="margin-top:6px">' + esc(qStrip(x.q)) + '<br><span class="muted">หน่วย ' + esc(x.unit) + ' • ก่อนเรียน ' + (x.pre === null ? '-' : x.pre + '%') + ' • หลังเรียน ' + (x.post === null ? '-' : x.post + '%') + '</span></div></details>'; }).join('');
     var mkPer = Object.keys(d.mock.per).sort(function (a, b) { var x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; }).map(function (u) { var v = d.mock.per[u]; return '<div class="small" style="margin:4px 0"><b>' + esc(u) + '</b> ' + esc(T[u] || '') + ' <span class="muted">(' + v[0] + '/' + v[1] + ')</span>' + bar(Math.round(v[0] * 100 / v[1])) + '</div>'; }).join('');
     var mkPeople = d.mock.people.sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; }).map(function (x) { return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.name) + '</td><td>' + x.n + '</td><td>' + x.best + '%</td><td>' + x.last + '%</td><td><small>' + esc(x.at) + '</small></td></tr>'; }).join('');
     var bkPeople = d.bank.people.sort(function (a, b) { return b.due - a.due || b.total - a.total; }).map(function (x) { return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.name) + '</td><td><b style="color:var(--earth)">' + x.due + '</b></td><td>' + x.total + '</td><td style="color:var(--ok)">' + x.mastered + '</td><td><small>' + esc(Object.keys(x.byUnit).sort(function (a, b) { return x.byUnit[b] - x.byUnit[a]; }).slice(0, 3).map(function (u) { return u + '×' + x.byUnit[u]; }).join(' ')) + '</small></td></tr>'; }).join('');

@@ -176,3 +176,5 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:24px 16px 40p
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 footer a{display:inline-block;padding:10px 4px;margin:-10px 0}
 @media(min-width:700px){.quick{grid-template-columns:repeat(4,1fr)}}
+
+.qfig{display:block;position:relative;margin:8px 0 4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;font-weight:400}.qfig img{display:block;width:100%;height:auto}
