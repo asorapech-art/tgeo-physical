@@ -24,8 +24,8 @@ function call(action, payload, quiet) {
     loading(false);
     if (r.ok) return r.data;
     if (r.error === 'SESSION_EXPIRED') { sessionExpired(); throw r.error; }
-    toast('⚠️ ' + r.error, 4500); throw r.error;
-  }, function (e) { loading(false); toast('⚠️ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', 4500); throw e; });
+    if (!(quiet && /ไม่รู้จักคำสั่ง/.test(r.error))) toast('⚠️ ' + r.error, 4500); throw r.error;
+  }, function (e) { loading(false); if (!quiet) toast('⚠️ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', 4500); throw e; });
 }
 function sessionExpired() { TOKEN = null; ME = null; store('tgeo_token', null); toast('หมดเวลาใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง', 4000); showLogin(); }
 
@@ -141,6 +141,7 @@ function game() {
 /* ---------------- home ---------------- */
 function goHome() {
   if (!ME) return showLogin();
+  bankSync();
   var g = game(), list = openUnits(), done = list.filter(function (o) { return unitDone(o.code); }).length;
   var allSteps = 0, doneSteps = 0;
   Object.keys(UNITS).forEach(function (c) { unitView(UNITS[c]).forEach(function (s) { allSteps++; if (s.state === 'done') doneSteps++; }); });
@@ -921,6 +922,7 @@ function mockEnd(timeout) {
   MK.bank.forEach(function (q, i) { var ok = MK.ans[i] === q.a; if (ok) sc++; var p = per[q.u] = per[q.u] || [0, 0]; p[1]++; if (ok) p[0]++; });
   MK.bank.forEach(function (q, i) { if (MK.ans[i] !== undefined) bankMark({ q: q.q, c: q.c, a: q.a, e: q.e, src: q.s || '', u: q.u }, MK.ans[i] === q.a); });
   var h = mockHist(); h.push({ t: MK.title, s: sc, f: n, at: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) }); store('tgeo_mock_' + (ME ? ME.id : 'x'), JSON.stringify(h.slice(-30)));
+  if (TOKEN) call('mockSave', { token: TOKEN, title: MK.title, score: sc, full: n, seconds: used, per: per, wrong: MK.bank.filter(function (q, i) { return q.s && MK.ans[i] !== q.a; }).map(function (q) { return q.s.replace('TGeo ', ''); }) }, true).then(bankSync, function () {});
   var units = Object.keys(per).sort(function (a, b) { var x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; });
   var weak = units.filter(function (u) { return per[u][1] >= 2; }).sort(function (a, b) { return per[a][0] / per[a][1] - per[b][0] / per[b][1]; }).slice(0, 3);
   var pct = Math.round(sc * 100 / n), L = 'กขคง';
@@ -943,7 +945,7 @@ function mockEnd(timeout) {
 var DAY = 86400000, GAP = [0, DAY, 3 * DAY];
 function bankKey() { return 'tgeo_bank_' + (ME ? ME.id : 'x'); }
 function bankGet() { try { var b = JSON.parse(load(bankKey()) || 'null'); return b && b.items ? b : { items: {}, mastered: 0, log: [] }; } catch (e) { return { items: {}, mastered: 0, log: [] }; } }
-function bankPut(b) { var ks = Object.keys(b.items); if (ks.length > 400) ks.sort(function (x, y) { return b.items[x].add - b.items[y].add; }).slice(0, ks.length - 400).forEach(function (k) { delete b.items[k]; }); store(bankKey(), JSON.stringify(b)); }
+function bankPut(b) { var ks = Object.keys(b.items); if (ks.length > 400) ks.sort(function (x, y) { return b.items[x].add - b.items[y].add; }).slice(0, ks.length - 400).forEach(function (k) { delete b.items[k]; }); store(bankKey(), JSON.stringify(b)); store(bankKey() + '_dirty', '1'); }
 function bankId(q) { if (q.src) return q.src; var h = 0, t = q.q + '|' + q.c.slice().sort().join('|'); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); }
 /** บันทึกผลการตอบ: ผิด → เข้าคลัง (ถึงกำหนดทันที) • ถูก (ถ้าอยู่ในคลัง) → นับต่อเนื่อง ครบ 2 ครั้งติดออกจากคลัง */
 function bankMark(q, ok) {
@@ -957,6 +959,12 @@ function bankMark(q, ok) {
     if (it.st >= 2) { delete b.items[id]; b.mastered = (b.mastered || 0) + 1; } else it.due = now + GAP[it.st];
   } else return;
   bankPut(b);
+}
+function bankSync() {
+  if (!ME || !TOKEN || load(bankKey() + '_dirty') !== '1') return;
+  var b = bankGet(), st = bankStats(), by = {}, miss = {};
+  Object.keys(b.items).forEach(function (k) { var it = b.items[k]; by[it.u || '-'] = (by[it.u || '-'] || 0) + 1; if (it.src) miss[it.src.replace('TGeo ', '')] = it.miss || 1; });
+  call('bankSave', { token: TOKEN, total: st.total, due: st.due, mastered: st.mastered, byUnit: by, miss: miss }, true).then(function () { store(bankKey() + '_dirty', null); }, function () {});
 }
 function bankStats() { var b = bankGet(), now = Date.now(), ks = Object.keys(b.items); return { total: ks.length, due: ks.filter(function (k) { return b.items[k].due <= now; }).length, mastered: b.mastered || 0 }; }
 function bankView() {
@@ -1005,6 +1013,7 @@ function bankCard() {
   }; });
 }
 function bankEnd() {
+  bankSync();
   var st = bankStats(), n = BR.n;
   render('<div class="card center"><h2>สรุปการทบทวน</h2><div class="score">' + BR.ok + '</div><p class="muted">ตอบถูกในรอบนี้ (จาก ' + n + ' ครั้งที่ตอบ)</p><div class="row" style="justify-content:center;gap:8px">' + stat('ยังถึงกำหนด', st.due, 'var(--earth)') + stat('อยู่ในคลัง', st.total) + stat('พิชิตแล้ว', st.mastered, 'var(--ok)') + '</div>' +
     '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="bkBack">กลับคลัง</button><button class="btn-ghost" id="bkHome">หน้าหลัก</button></div></div>');
@@ -1067,8 +1076,8 @@ function adminOpen() {
   $('#bA').onclick = function () { call('adminLogin', { password: $('#ap').value }).then(function (r) { ADM = r; adminStudents(); }); };
   $('#bH').onclick = function () { ME ? goHome() : showLogin(); };
 }
-function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
-function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
+function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm ' + (cur === 'd' ? 'on' : '') + '" id="a5">📈 แดชบอร์ด</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
+function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a5').onclick = function () { adminDash(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
 function adminStudents(room) {
   room = room || '';
   call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
@@ -1081,6 +1090,34 @@ function adminStudents(room) {
     $$('[data-rs]').forEach(function (b) { b.onclick = function () { if (b.dataset.sure) { call('adminReset', { token: ADM.token, studentId: b.dataset.rs }).then(function (m) { toast(m); }); } else { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; } }; });
     $('#csv').onclick = function () { var t = ['ห้อง\tเลขที่\tเลขประจำตัว/อีเมล\tชื่อ\tประเภท\tโรงเรียน\tจังหวัด\t' + units.map(function (c) { return c + ' ก่อน\t' + c + ' หลัง'; }).join('\t') + '\tแต้ม'].concat(list.map(function (s) { return [s.room, s.no, s.id, s.name, s.type, s.school, s.province].concat([].concat.apply([], units.map(function (c) { var x = s.units[c] || {}; return [x.pre === undefined ? '' : x.pre, x.post === undefined ? '' : x.post]; })), [s.prog ? s.prog.pts : 0]).join('\t'); })).join('\n');
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้ ใช้ข้อมูลในแท็บ ผลรายหน่วย แทน'); }); };
+  });
+}
+var AD = { room: '' };
+function adminDash(room) {
+  if (room !== undefined) AD.room = room;
+  Promise.all([call('adminDash', { token: ADM.token, room: AD.room }), mockData().catch(function () { return null; })]).then(function (res) { var d = res[0], M = {}; if (res[1]) res[1].real.forEach(function (q) { M[q.s.replace('TGeo ', '')] = q; });
+    var pass = CFG.passPercent, codes = openUnits().map(function (o) { return o.code; }), T = {}; CFG.outline.forEach(function (o) { T[o.code] = o.title; });
+    var bar = function (v, c) { return v === null || v === undefined ? '<span class="muted">-</span>' : '<div style="display:flex;align-items:center;gap:6px"><div class="bar" style="flex:1;min-width:50px"><i style="width:' + v + '%;background:' + (c || (v >= pass ? 'var(--ok)' : v >= 50 ? '#d97706' : 'var(--earth)')) + '"></i></div><b style="width:30px;text-align:right">' + v + '</b></div>'; };
+    var avg = function (s, n) { return n ? Math.round(s / n) : null; };
+    var U = codes.filter(function (c) { return d.units[c]; });
+    var tot = { pre: 0, preN: 0, post: 0, postN: 0, pass: 0 }; U.forEach(function (c) { var u = d.units[c]; tot.pre += u.pre; tot.preN += u.preN; tot.post += u.post; tot.postN += u.postN; tot.pass += u.pass; });
+    var weakU = U.filter(function (c) { return d.units[c].postN >= 2; }).sort(function (a, b) { return d.units[a].post / d.units[a].postN - d.units[b].post / d.units[b].postN; }).slice(0, 3);
+    var unitRows = U.map(function (c) { var u = d.units[c], pre = avg(u.pre, u.preN), post = avg(u.post, u.postN), g = u.pairN ? Math.round(u.gain / u.pairN) : null;
+      return '<tr><td><b>' + esc(c) + '</b><br><small class="muted">' + esc(T[c] || '') + '</small></td><td>' + u.n + '</td><td style="min-width:90px">' + bar(pre, '#94a3b8') + '</td><td style="min-width:90px">' + bar(post) + '</td><td>' + (g === null ? '-' : '<b style="color:' + (g >= 0 ? 'var(--ok)' : 'var(--earth)') + '">' + (g > 0 ? '+' : '') + g + '</b>') + '</td><td>' + (u.postN ? Math.round(u.pass * 100 / u.postN) + '%' : '-') + '</td></tr>'; }).join('');
+    var itemRows = d.items.map(function (x, i) { return '<details class="w" style="padding:8px"><summary class="small"><b style="color:var(--earth)">' + x.rate + '%</b> ตอบถูก • ' + esc(x.src || 'หน่วย ' + x.unit) + ' • ตอบ ' + x.n + ' ครั้ง</summary><div class="small" style="margin-top:6px">' + esc(x.q) + '<br><span class="muted">หน่วย ' + esc(x.unit) + ' • ก่อนเรียน ' + (x.pre === null ? '-' : x.pre + '%') + ' • หลังเรียน ' + (x.post === null ? '-' : x.post + '%') + '</span></div></details>'; }).join('');
+    var mkPer = Object.keys(d.mock.per).sort(function (a, b) { var x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; }).map(function (u) { var v = d.mock.per[u]; return '<div class="small" style="margin:4px 0"><b>' + esc(u) + '</b> ' + esc(T[u] || '') + ' <span class="muted">(' + v[0] + '/' + v[1] + ')</span>' + bar(Math.round(v[0] * 100 / v[1])) + '</div>'; }).join('');
+    var mkPeople = d.mock.people.sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; }).map(function (x) { return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.name) + '</td><td>' + x.n + '</td><td>' + x.best + '%</td><td>' + x.last + '%</td><td><small>' + esc(x.at) + '</small></td></tr>'; }).join('');
+    var bkPeople = d.bank.people.sort(function (a, b) { return b.due - a.due || b.total - a.total; }).map(function (x) { return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.name) + '</td><td><b style="color:var(--earth)">' + x.due + '</b></td><td>' + x.total + '</td><td style="color:var(--ok)">' + x.mastered + '</td><td><small>' + esc(Object.keys(x.byUnit).sort(function (a, b) { return x.byUnit[b] - x.byUnit[a]; }).slice(0, 3).map(function (u) { return u + '×' + x.byUnit[u]; }).join(' ')) + '</small></td></tr>'; }).join('');
+    var chips = function (L) { return L.length ? L.map(function (w) { var q = M[w[0]]; return '<details class="w" style="padding:8px"><summary class="small"><b style="color:var(--earth)">×' + w[1] + '</b> ' + esc(w[0]) + (q ? ' • หน่วย ' + esc(q.u) : '') + '</summary>' + (q ? '<div class="small" style="margin-top:6px">' + esc(q.q) + '<br><b style="color:var(--ok)">เฉลย ' + 'ABCD'[q.a] + '. ' + esc(q.c[q.a]) + '</b></div>' : '') + '</details>'; }).join('') : '<p class="muted small">ยังไม่มีข้อมูล</p>'; };
+    render(adminTabs('d') + '<div class="card"><h2 style="margin:0 0 8px">📈 แดชบอร์ดวิเคราะห์ผล</h2><select id="adr">' + roomOpts(AD.room) + '</select>' +
+      '<div class="row" style="gap:8px;margin-top:10px">' + stat('ผู้เรียน', d.students) + stat('ก่อนเรียนเฉลี่ย', avg(tot.pre, tot.preN) === null ? '-' : avg(tot.pre, tot.preN) + '%', '#64748b') + stat('หลังเรียนเฉลี่ย', avg(tot.post, tot.postN) === null ? '-' : avg(tot.post, tot.postN) + '%') + stat('สอบเสมือนจริง', d.mock.n + ' ครั้ง' + (d.mock.avg !== null ? ' • ' + d.mock.avg + '%' : ''), 'var(--earth)') + '</div>' +
+      (weakU.length ? '<p class="small" style="margin-top:8px">🎯 <b>ควรสอนซ้ำ:</b> ' + weakU.map(function (c) { return 'หน่วย ' + esc(c) + ' (' + avg(d.units[c].post, d.units[c].postN) + '%)'; }).join(' • ') + '</p>' : '') + '</div>' +
+      '<div class="card"><h3>📚 ก่อน–หลังเรียนรายหน่วย</h3><div class="tablewrap"><table><tr><th>หน่วย</th><th>คน</th><th>ก่อนเรียน</th><th>หลังเรียนสูงสุด</th><th>พัฒนาการ</th><th>ผ่าน</th></tr>' + (unitRows || '<tr><td colspan="6" class="muted">ยังไม่มีข้อมูล</td></tr>') + '</table></div><p class="small muted">พัฒนาการ = หลังเรียน − ก่อนเรียน (เฉลี่ยเฉพาะคนที่ทำทั้งสองครั้ง) • เกณฑ์ผ่าน ' + pass + '%</p></div>' +
+      '<div class="card"><h3>❗ ข้อที่ตอบผิดมากที่สุด (แบบทดสอบก่อน/หลังเรียน)</h3><p class="small muted">ตอบอย่างน้อย 3 ครั้ง • ข้อมูลรวมทุกห้อง (จากแท็บ สถิติข้อสอบ) • แตะเพื่อดูโจทย์</p>' + (itemRows || '<p class="muted small">ยังไม่มีข้อมูล</p>') + '</div>' +
+      '<div class="card"><h3>📝 สอบเสมือนจริง</h3>' + (mkPer || '<p class="muted small">ยังไม่มีนักเรียนส่งผลสอบเสมือนจริง</p>') + '<h4 style="margin-top:10px">ข้อสอบจริงที่ตอบผิดบ่อย</h4>' + chips(d.mock.wrong.slice(0, 10)) +
+      (mkPeople ? '<div class="tablewrap" style="margin-top:10px"><table><tr><th>ห้อง</th><th>ชื่อ</th><th>ครั้ง</th><th>ดีสุด</th><th>ล่าสุด</th><th>เมื่อ</th></tr>' + mkPeople + '</table></div>' : '') + '</div>' +
+      '<div class="card"><h3>🔁 คลังข้อที่ทำผิดของนักเรียน</h3><p class="small muted">ซิงก์เมื่อนักเรียนกลับหน้าหลัก ส่งสอบ หรือทบทวนเสร็จ</p>' + (bkPeople ? '<div class="tablewrap"><table><tr><th>ห้อง</th><th>ชื่อ</th><th>ถึงกำหนด</th><th>ในคลัง</th><th>พิชิต</th><th>หน่วยที่ผิดมาก</th></tr>' + bkPeople + '</table></div>' : '<p class="muted small">ยังไม่มีข้อมูล</p>') + '<h4 style="margin-top:10px">ข้อสอบจริงที่ค้างในคลังของนักเรียนมากที่สุด</h4>' + chips(d.bank.miss.slice(0, 10)) + '</div>');
+    bindTabs(); $('#adr').onchange = function () { adminDash(this.value); };
   });
 }
 function adminTasks(status) {

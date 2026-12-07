@@ -12,7 +12,7 @@
 
 var SH = {
   SET: 'ตั้งค่า', OUT: 'โครงหลักสูตร', STU: 'นักเรียน', PROG: 'ความก้าวหน้า', RES: 'ผลรายหน่วย',
-  ATT: 'ประวัติการทำแบบทดสอบ', LOG: 'ประวัติการเข้าใช้', CERT: 'เกียรติบัตร', TASK: 'ใบงาน', STAT: 'สถิติข้อสอบ'
+  ATT: 'ประวัติการทำแบบทดสอบ', LOG: 'ประวัติการเข้าใช้', CERT: 'เกียรติบัตร', TASK: 'ใบงาน', STAT: 'สถิติข้อสอบ', MOCK: 'สอบเสมือนจริง'
 };
 var HEAD = {
   STU: ['เลขประจำตัว/อีเมล', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ห้อง', 'เลขที่', 'passwordHash', 'salt', 'วันที่ลงทะเบียน', 'เข้าใช้ล่าสุด', 'จำนวนครั้งที่เข้าใช้', 'ประเภท', 'โรงเรียน', 'จังหวัด', 'ระดับชั้น'],
@@ -22,7 +22,8 @@ var HEAD = {
   LOG: ['วันเวลา', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'กิจกรรม', 'รายละเอียด'],
   CERT: ['เลขที่เกียรติบัตร', 'วันที่ออก', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'ประเภท', 'รายการ', 'คะแนน (ร้อยละ)'],
   TASK: ['วันเวลาส่ง', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'คำตอบ', 'ไฟล์แนบ', 'fileId', 'คะแนน', 'คะแนนเต็ม', 'ความเห็นครู', 'ตรวจเมื่อ'],
-  STAT: ['รหัสข้อ', 'รหัสหน่วย', 'แหล่งที่มา', 'คำถาม', 'ก่อนเรียน: ตอบ', 'ก่อนเรียน: ถูก', 'หลังเรียน: ตอบ', 'หลังเรียน: ถูก']
+  STAT: ['รหัสข้อ', 'รหัสหน่วย', 'แหล่งที่มา', 'คำถาม', 'ก่อนเรียน: ตอบ', 'ก่อนเรียน: ถูก', 'หลังเรียน: ตอบ', 'หลังเรียน: ถูก'],
+  MOCK: ['วันเวลา', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'ชุดข้อสอบ', 'คะแนน', 'เต็ม', 'ร้อยละ', 'เวลาที่ใช้ (วินาที)', 'คะแนนรายหน่วย', 'ข้อที่ตอบผิด']
 };
 var DEFAULTS = [
   ['courseName', 'สอวน. ภูมิศาสตร์ เล่ม 1 ภูมิศาสตร์กายภาพ', 'ชื่อหลักสูตร'],
@@ -257,6 +258,25 @@ var API = {
     });
   },
 
+  /** ผลสอบเสมือนจริง (ตรวจที่เบราว์เซอร์) */
+  mockSave: function (p) {
+    var stu = auth(p.token), f = Math.max(1, parseInt(p.full, 10) || 0), sc = Math.max(0, Math.min(f, parseInt(p.score, 10) || 0));
+    var per = {}; Object.keys(p.per || {}).slice(0, 40).forEach(function (u) { var v = p.per[u]; if (v && v.length === 2) per[String(u).slice(0, 6)] = [num(v[0]), num(v[1])]; });
+    var wrong = (p.wrong || []).slice(0, 200).map(function (x) { return String(x).slice(0, 24); });
+    ensure('MOCK').appendRow([new Date(), "'" + stu.id, full(stu), stu.room, String(p.title || '').slice(0, 60), sc, f, Math.round(sc * 100 / f), Math.max(0, parseInt(p.seconds, 10) || 0), JSON.stringify(per), wrong.join(',')]);
+    log(stu, 'สอบเสมือนจริง', String(p.title || '') + ' ' + sc + '/' + f);
+    return true;
+  },
+  /** สรุปคลังข้อที่ทำผิดของนักเรียน (เก็บใน progressJSON) */
+  bankSave: function (p) {
+    var stu = auth(p.token), prog = loadProg(stu.id), by = {}, miss = {};
+    Object.keys(p.byUnit || {}).slice(0, 40).forEach(function (u) { by[String(u).slice(0, 6)] = num(p.byUnit[u]); });
+    Object.keys(p.miss || {}).slice(0, 300).forEach(function (k) { miss[String(k).slice(0, 24)] = num(p.miss[k]); });
+    prog.bank = { total: num(p.total), due: num(p.due), mastered: num(p.mastered), byUnit: by, miss: miss, at: Date.now() };
+    saveProg(stu, prog);
+    return true;
+  },
+
   /* ---------- ครู ---------- */
   adminLogin: function (p) {
     if (String(p.password) !== String(settings().adminPassword)) throw new Error('รหัสผ่านครูไม่ถูกต้อง');
@@ -282,6 +302,42 @@ var API = {
       var id = sid(r[0]), pr = prog[id] || {}, ext = r[11] === 'ภายนอก';
       return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), type: ext ? 'ภายนอก' : 'นางรอง', school: String(r[12] || ''), u: (pr.units || {})[code] || null, task: task[id] || null };
     }).sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; });
+  },
+  /** แดชบอร์ดวิเคราะห์ผล */
+  adminDash: function (p) {
+    admin(p.token);
+    var room = p.room || '', ids = {}, names = {};
+    data('STU').forEach(function (r) { if (roomMatch(r, room)) { var k = sid(r[0]); ids[k] = 1; names[k] = { name: r[1] + r[2] + ' ' + r[3], room: String(r[4]), no: num(r[5]) }; } });
+    var units = {};
+    data('RES').forEach(function (r) {
+      var k = sid(r[0]); if (!ids[k]) return;
+      var c = sid(r[3]), u = units[c] = units[c] || { n: 0, preN: 0, pre: 0, postN: 0, post: 0, pass: 0, pairN: 0, gain: 0 };
+      u.n++;
+      if (r[4] !== '') { u.preN++; u.pre += num(r[4]); }
+      if (r[5] !== '') { u.postN++; u.post += num(r[5]); if (r[9] === 'ผ่าน') u.pass++; }
+      if (r[4] !== '' && r[5] !== '') { u.pairN++; u.gain += num(r[5]) - num(r[4]); }
+    });
+    var items = data('STAT').map(function (r) { var pa = num(r[4]), pc = num(r[5]), qa = num(r[6]), qc = num(r[7]); return { id: String(r[0]), unit: sid(r[1]), src: String(r[2]), q: String(r[3]), n: pa + qa, pre: pa ? Math.round(pc * 100 / pa) : null, post: qa ? Math.round(qc * 100 / qa) : null, rate: pa + qa ? Math.round((pc + qc) * 100 / (pa + qa)) : null }; })
+      .filter(function (x) { return x.n >= 3; }).sort(function (a, b) { return a.rate - b.rate; }).slice(0, 25);
+    var mk = { n: 0, people: {}, sum: 0, per: {}, wrong: {}, rows: [] };
+    data('MOCK').forEach(function (r) {
+      var k = sid(r[1]); if (!ids[k]) return;
+      mk.n++; mk.sum += num(r[7]); var pp = mk.people[k] = mk.people[k] || { n: 0, best: 0, last: 0, at: '' }; pp.n++; pp.best = Math.max(pp.best, num(r[7])); pp.last = num(r[7]); pp.at = fmt(r[0]);
+      var per = safe(r[9]); Object.keys(per).forEach(function (u) { var a = mk.per[u] = mk.per[u] || [0, 0]; a[0] += num(per[u][0]); a[1] += num(per[u][1]); });
+      String(r[10] || '').split(',').filter(String).forEach(function (w) { mk.wrong[w] = (mk.wrong[w] || 0) + 1; });
+    });
+    var bank = { people: [], miss: {} };
+    data('PROG').forEach(function (r) {
+      var k = sid(r[0]); if (!ids[k]) return;
+      var b = safe(r[7]).bank; if (!b) return;
+      bank.people.push({ id: k, name: names[k].name, room: names[k].room, no: names[k].no, total: b.total, due: b.due, mastered: b.mastered, byUnit: b.byUnit || {}, at: b.at ? fmt(new Date(b.at)) : '' });
+      Object.keys(b.miss || {}).forEach(function (m) { bank.miss[m] = (bank.miss[m] || 0) + 1; });
+    });
+    var top = function (o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); };
+    var people = Object.keys(mk.people).map(function (k) { var x = mk.people[k]; return { id: k, name: names[k].name, room: names[k].room, no: names[k].no, n: x.n, best: x.best, last: x.last, at: x.at }; });
+    return { students: Object.keys(ids).length, units: units, items: items,
+      mock: { n: mk.n, avg: mk.n ? Math.round(mk.sum / mk.n) : null, per: mk.per, wrong: top(mk.wrong, 20), people: people },
+      bank: { people: bank.people, miss: top(bank.miss, 20) } };
   },
   adminTasks: function (p) {
     admin(p.token);
@@ -329,8 +385,9 @@ function setup() {
 }
 
 function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
+function ensure(k) { var sh = ss().getSheetByName(SH[k]); if (!sh) { sh = ss().insertSheet(SH[k]); sh.getRange(1, 1, 1, HEAD[k].length).setValues([HEAD[k]]); sh.setFrozenRows(1); } return sh; }
 function sheet(k) { var sh = ss().getSheetByName(SH[k]); if (!sh) throw new Error('ไม่พบแท็บ ' + SH[k] + ' (Run setup)'); return sh; }
-function data(k) { var sh = sheet(k), n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, sh.getLastColumn()).getValues(); }
+function data(k) { if (k === 'MOCK') ensure('MOCK'); var sh = sheet(k), n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, sh.getLastColumn()).getValues(); }
 function findRow(sh, id) {
   var n = sh.getLastRow(); if (n < 2) return null;
   var ids = sh.getRange(2, 1, n - 1, 1).getValues();
