@@ -341,6 +341,30 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  foehn: function (el) {
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>มวลอากาศข้ามภูเขา: แอเดียแบติกแห้ง–เปียก และลมเฟิน</h3>' +
+      '<svg viewBox="0 0 320 170" style="width:100%;background:#eff6ff;border-radius:12px"><polygon id="fm" fill="#a16207" opacity=".75"/><line id="fl" x1="0" x2="320" stroke="#0284c7" stroke-dasharray="4 3"/><text id="flt" x="4" font-size="8" fill="#0369a1">ระดับควบแน่น (LCL)</text><g id="fc"></g><polyline id="fp" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#fa)"/><defs><marker id="fa" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6Z" fill="#dc2626"/></marker></defs><g id="ft" font-size="9" font-weight="700"></g><text x="6" y="164" font-size="8" fill="#64748b">ต้นลม (windward)</text><text x="250" y="164" font-size="8" fill="#64748b">ปลายลม (leeward)</text></svg>' +
+      '<label>🌡️ อุณหภูมิที่ระดับน้ำทะเล (ต้นลม) <b id="v1"></b> °C<input type="range" id="t0" min="10" max="35" value="28"></label>' +
+      '<label>⛰️ ความสูงยอดเขา <b id="v2"></b> ม.<input type="range" id="hh" min="1000" max="5000" step="500" value="3000"></label>' +
+      '<label>☁️ ระดับควบแน่น (ยิ่งอากาศชื้น ยิ่งต่ำ) <b id="v3"></b> ม.<input type="range" id="lc" min="500" max="5000" step="250" value="1500"></label><div class="o"></div>';
+    var f = function () {
+      var T0 = +$('#t0', el).value, H = +$('#hh', el).value, L = +$('#lc', el).value;
+      $('#v1', el).textContent = T0; $('#v2', el).textContent = H.toLocaleString(); $('#v3', el).textContent = L.toLocaleString();
+      var y = function (h) { return 150 - h / 5000 * 130; }, cl = Math.min(L, H);
+      var Tl = T0 - cl / 1000 * 10, Ttop = Tl - (H - cl) / 1000 * 6, Tlee = Ttop + H / 1000 * 10;
+      $('#fm', el).setAttribute('points', '30,150 160,' + y(H) + ' 290,150');
+      ['fl'].forEach(function () { var ly = y(L); $('#fl', el).setAttribute('y1', ly); $('#fl', el).setAttribute('y2', ly); $('#flt', el).setAttribute('y', ly - 3); });
+      var xUp = 30 + (cl / H) * 130;
+      $('#fp', el).setAttribute('points', '8,148 30,146 ' + xUp + ',' + (y(cl) - 4) + ' 160,' + (y(H) - 6) + ' 290,146 312,148');
+      $('#fc', el).innerHTML = L < H ? '<ellipse cx="' + ((xUp + 160) / 2) + '" cy="' + ((y(cl) + y(H)) / 2 - 8) + '" rx="30" ry="12" fill="#fff" opacity=".9"/><text x="' + ((xUp + 160) / 2 - 22) + '" y="' + ((y(cl) + y(H)) / 2 - 5) + '" font-size="8" fill="#0369a1">🌧️ ฝนต้นลม</text>' : '';
+      $('#ft', el).innerHTML = '<text x="4" y="140" fill="#0f172a">' + T0 + '°</text>' + (L < H ? '<text x="' + (xUp - 30) + '" y="' + (y(cl) + 4) + '" fill="#0369a1">' + Tl.toFixed(1) + '°</text>' : '') + '<text x="150" y="' + (y(H) - 10) + '" fill="#0f172a">' + Ttop.toFixed(1) + '°</text><text x="292" y="140" fill="#dc2626">' + Tlee.toFixed(1) + '°</text>';
+      var gain = Tlee - T0;
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ยอดเขา', Ttop.toFixed(1) + ' °C', '#0369a1') + stat('ตีนเขาด้านปลายลม', Tlee.toFixed(1) + ' °C', 'var(--bad)') + stat('อุ่นขึ้นกว่าต้นลม', (gain >= 0 ? '+' : '') + gain.toFixed(1) + ' °C', 'var(--earth)') + '</div>' +
+        '<div class="small">ขาขึ้น: ต่ำกว่า LCL ลด <b>10°C/1,000 ม.</b> (แห้ง) • เหนือ LCL ลด <b>6°C/1,000 ม.</b> (เปียก เพราะการควบแน่นคายความร้อนแฝง) • ขาลง: อากาศแห้งแล้ว อุ่นขึ้น <b>10°C/1,000 ม.</b></div>' +
+        '<div class="small" style="margin-top:4px">' + (L < H ? '🔥 ไอน้ำกลั่นเป็นฝนด้านต้นลม ด้านปลายลมจึงร้อนและแห้งกว่า = <b>ลมเฟิน/ชีนุก/ซอนดา</b> และ<b>เขตเงาฝน</b>' : '☁️ ระดับควบแน่นสูงกว่ายอดเขา ไม่เกิดฝน ขาขึ้นและขาลงใช้อัตราแห้งเท่ากัน อุณหภูมิกลับมาเท่าเดิม') + '</div><div class="small muted">อัตราตามตำรา น.119 แบบจำลองเพื่อการเรียนรู้</div>';
+    };
+    $$('input', el).forEach(function (i) { i.oninput = f; }); f();
+  },
   coal: function (el) {
     var R = [['พีต (peat)', '60', '>53', '16,800', '>75', 60, 55, 16800, 78, '#a16207', 'วัสดุเริ่มต้น ยังไม่นับเป็นถ่านหิน'],
       ['ลิกไนต์ (lignite)', '60–71', '53–49', '23,000', '35', 66, 51, 23000, 35, '#78350f', 'brown coal อายุอ่อน (ยุคเทอร์เชียรี) — แม่เมาะ ลำปาง'],
