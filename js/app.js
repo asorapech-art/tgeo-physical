@@ -341,6 +341,23 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  storm: function (el) {
+    var K = [['ไซโคลนนาร์กิส (พ.ค. 2551)', 215, '146,000'], ['ไต้ฝุ่นเกย์ (พ.ย. 2532)', 260, '1,060'], ['เฮอร์ริเคนแคทรีนา (ส.ค. 2548)', 280, '1,836'], ['เฮอร์ริเคนแซนดี้ (ต.ค. 2555)', 280, 'มากกว่า 100'], ['ซูเปอร์ไต้ฝุ่นไห่เยี่ยน (พ.ย. 2556)', 315, 'ราว 4,000+']];
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>วัดพลังพายุหมุนเขตร้อน (ตารางที่ 3.4)</h3><div class="sbar" style="position:relative;height:28px;border-radius:14px;background:linear-gradient(90deg,#86efac 0%,#86efac 19%,#fde047 19%,#fde047 37%,#fb923c 37%,#dc2626 100%)"><div class="smk" style="position:absolute;top:-6px;width:4px;height:40px;background:#0f172a;border-radius:2px"></div></div><div class="small" style="position:relative;height:16px"><span style="position:absolute;left:0">0</span><span style="position:absolute;left:19%;transform:translateX(-50%)">62</span><span style="position:absolute;left:37%;transform:translateX(-50%)">118</span><span style="position:absolute;right:0">320 กม./ชม.</span></div>' +
+      '<label>💨 ความเร็วลมสูงสุดใกล้ศูนย์กลาง <b class="sv"></b> กม./ชม. (<b class="sk"></b> นอต)<input type="range" class="sr" min="20" max="320" step="5" value="90"></label><div class="o"></div><div class="small muted" style="margin-top:6px">เทียบพายุจริงในเกร็ดความรู้ (แตะเพื่อตั้งค่า):</div><div class="chips">' + K.map(function (k, i) { return '<button class="chip" data-k="' + i + '">' + k[0] + '</button>'; }).join('') + '</div>';
+    var f = function () {
+      var v = +$('.sr', el).value, kt = Math.round(v / 1.852), c;
+      $('.sv', el).textContent = v; $('.sk', el).textContent = kt; $('.smk', el).style.left = 'calc(' + Math.min(100, v / 320 * 100) + '% - 2px)';
+      if (v < 50) c = ['หย่อมความกดอากาศต่ำ (low)', 'ลมยังอ่อน ยังไม่จัดเป็นพายุหมุนเขตร้อน', '#16a34a'];
+      else if (v < 62) c = ['พายุดีเปรสชัน (TD)', '50–61 กม./ชม. (27–33 kt) ฝนตกหนัก', '#16a34a'];
+      else if (v < 118) c = ['พายุโซนร้อน (TS)', '62–117 กม./ชม. (34–63 kt) ฝนหนัก น้ำท่วม คลื่นลมแรง', '#ca8a04'];
+      else c = ['ไต้ฝุ่น (TY) / เฮอร์ริเคน / ไซโคลน', '≥ 118 กม./ชม. (≥ 64 kt) วาตภัย คลื่นพายุซัดฝั่งสูง 2–5 ม.ขึ้นไป', '#dc2626'];
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ประเภท', c[0], c[2]) + '</div><div class="small">' + c[1] + '</div><div class="small muted">ชื่อเรียกตามแหล่งกำเนิด: แปซิฟิกเหนือตะวันตก = ไต้ฝุ่น • แอตแลนติก/แปซิฟิกตะวันออก = เฮอร์ริเคน • มหาสมุทรอินเดีย/แปซิฟิกใต้ = ไซโคลน</div>';
+    };
+    $('.sr', el).oninput = f;
+    $$('[data-k]', el).forEach(function (b) { b.onclick = function () { var k = K[+b.dataset.k]; $('.sr', el).value = k[1]; f(); toast(k[0] + ': ' + k[1] + ' กม./ชม. • ผู้เสียชีวิต ' + k[2] + ' คน', 3500); }; });
+    f();
+  },
   koppen: function (el) {
     var S = [
       ['Ho Chi Minh City, เวียดนาม (10°N)', [79.5, 81, 83.5, 85.5, 84, 82, 81.5, 81.5, 81, 81, 80, 79], [0.6, 0.1, 0.5, 1.7, 8.7, 13, 12.4, 10.6, 13.2, 10.6, 4.5, 2.2], 'Aw', 'ทุกเดือน > 18°C = A • ธ.ค.–เม.ย. ฝนน้อยกว่า 60 มม. หลายเดือน (ฤดูแล้งชัด) = w สะวันนา'],
