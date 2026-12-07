@@ -341,6 +341,31 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  surge: function (el) {
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>คลื่นพายุซัดฝั่ง: น้ำจะสูงเท่าไร ท่วมลึกแค่ไหน</h3>' +
+      '<label>🌀 ความกดอากาศศูนย์กลางพายุ <b class="bp"></b> hPa<input type="range" class="rp" min="900" max="1005" value="960"></label>' +
+      '<label>💨 ความเร็วลมรอบศูนย์กลาง <b class="bv"></b> กม./ชม. <span class="bc small"></span><input type="range" class="rv" min="40" max="300" step="5" value="160"></label>' +
+      '<div class="wtabs"><button class="btn-ghost btn-sm on" data-c="s">🏖️ ชายฝั่งตื้น ที่ราบปากแม่น้ำ</button><button class="btn-ghost btn-sm" data-c="d">🪨 ชายฝั่งลึก หน้าผา</button></div>' +
+      '<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="rt" style="width:auto;flex-shrink:0"> ขึ้นฝั่งตรงช่วงน้ำขึ้นสูงสุด</label>' +
+      '<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="rr" style="width:auto;flex-shrink:0"> ฝนตกหนักจากพายุ น้ำจากแม่น้ำหนุน</label><div class="o"></div>';
+    var c = 's';
+    var f = function () {
+      var p = +$('.rp', el).value, v = +$('.rv', el).value, t = $('.rt', el).checked, r = $('.rr', el).checked;
+      $('.bp', el).textContent = p; $('.bv', el).textContent = v;
+      $('.bc', el).textContent = v >= 118 ? '(ไต้ฝุ่น/เฮอริเคน/ไซโคลน)' : v >= 62 ? '(พายุโซนร้อน)' : '(ดีเปรสชัน)';
+      var hp = Math.max(0, (1013 - p) * 0.01), hw = v * v * (c === 's' ? 7.5e-5 : 2.5e-5), h = hp + hw + (t ? 1 : 0) + (r ? 0.3 : 0);
+      var reach = c === 's' ? Math.min(12, h * 1.5) : Math.min(0.5, h * 0.1);
+      var col = h >= 4 ? '#dc2626' : h >= 2 ? '#d97706' : '#2563eb';
+      var px = Math.min(100, h / 7 * 100);
+      $('.o', el).innerHTML = '<div class="w" style="border-left:6px solid ' + col + '"><b class="mitr" style="font-size:20px;color:' + col + '">น้ำสูงกว่าระดับปกติ ≈ ' + h.toFixed(1) + ' ม.</b>' +
+        '<div style="height:10px;background:#e5e7eb;border-radius:6px;margin:6px 0"><div style="height:10px;width:' + px + '%;background:' + col + ';border-radius:6px"></div></div>' +
+        '<div class="small">• จากความกดอากาศต่ำ ' + hp.toFixed(2) + ' ม. • จากลมพัดดันน้ำ ' + hw.toFixed(2) + ' ม.' + (t ? ' • น้ำขึ้น +1 ม.' : '') + (r ? ' • ฝน/แม่น้ำ +0.3 ม.' : '') + '</div>' +
+        '<div>🏠 น้ำทะเลรุกเข้าแผ่นดินได้ราว <b>' + reach.toFixed(1) + ' กม.</b>' + (c === 's' ? ' — ที่ราบปากแม่น้ำน้ำสูง 2 ม. แทรกได้ไกลถึง 3 กม. (ตำรา น.232)' : ' — ชายฝั่งลึกและสูง น้ำรุกได้น้อย') + '</div>' +
+        '<div class="small">☠️ ราวร้อยละ 90 ของผู้เสียชีวิตเมื่อพายุขึ้นฝั่ง มาจากคลื่นพายุซัดฝั่ง</div></div><div class="small muted">สูตรประมาณเพื่อการเรียนรู้: ความกดลด 1 hPa ≈ น้ำยก 1 ซม. + ลมดันน้ำแปรตามความเร็วลมยกกำลังสองและความตื้นของชายฝั่ง • ตำรา น.229–232 ระบุคลื่นพายุซัดฝั่งปกติสูง 2–5 ม.</div>';
+    };
+    $$('[data-c]', el).forEach(function (b) { b.onclick = function () { c = b.dataset.c; $$('[data-c]', el).forEach(function (x) { x.classList.toggle('on', x === b); }); f(); }; });
+    $$('input', el).forEach(function (i) { i.oninput = f; i.onchange = f; }); f();
+  },
   risk: function (el) {
     var F = ['ประชากรหนาแน่นสูง', 'ขาดความเข้าใจธรรมชาติของพื้นที่', 'ขาดความรู้พื้นฐานด้านภัยธรรมชาติ', 'ไม่ตระหนักภัย ไม่ตอบสนองการเตือนภัย', 'ไม่มีระบบเตือนภัย', 'ช่องทางสื่อสารไม่มีประสิทธิภาพ', 'ขาดหน่วยงานฉุกเฉินที่พร้อม', 'ไม่มีประกันภัย', 'อาคารไม่ออกแบบรองรับภัย', 'สังคมขาดระเบียบวินัย'];
     var PR = { jp: [0], ht: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] };
