@@ -340,6 +340,34 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  quake: function (el) {
+    var R = [[0, 1.9, 'ไม่รู้สึก', 'ไม่มี ไม่สามารถรู้สึกได้', '8,000 ครั้ง/วัน'], [2, 2.9, 'เบามาก', 'คนทั่วไปมักไม่รู้สึก แต่ตรวจจับได้ง่าย', '1,000 ครั้ง/วัน'], [3, 3.9, 'เบา', 'คนส่วนใหญ่รู้สึกได้ บางครั้งเสียหายได้บ้าง', '49,000 ครั้ง/ปี'],
+      [4, 4.9, 'เบา/ไม่แรง', 'ข้าวของในบ้านสั่นไหวชัดเจน เสียหายได้ปานกลาง', '6,200 ครั้ง/ปี'], [5, 5.9, 'ปานกลาง', 'สิ่งก่อสร้างไม่มั่นคงเสียหายมาก สิ่งก่อสร้างมั่นคงไม่มีปัญหา', '800 ครั้ง/ปี'], [6, 6.9, 'แรง', 'เสียหายค่อนข้างรุนแรงในรัศมีราว 80 กม.', '120 ครั้ง/ปี'],
+      [7, 7.9, 'รุนแรง', 'เสียหายรุนแรงในบริเวณกว้าง', '18 ครั้ง/ปี'], [8, 8.9, 'รุนแรงมาก', 'เสียหายรุนแรงมาก ไกลในรัศมีเป็นร้อยกิโลเมตร', '1 ครั้ง/ปี'], [9, 9.9, 'ยอดรุนแรง', 'ล้างผลาญทุกสิ่ง ความเสียหายไปไกลเป็นพันกิโลเมตร', '1 ครั้ง/20 ปี']];
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ห้องทดลองแผ่นดินไหว</h3>' +
+      '<label>📏 ขนาด <b id="qm"></b><input type="range" id="m" min="1" max="9.5" step="0.1" value="6.5"></label>' +
+      '<label>⬇️ ความลึกศูนย์เกิด <b id="qd"></b> กม.<input type="range" id="d" min="5" max="650" step="5" value="30"></label>' +
+      '<div class="wtabs" id="qs"><button class="btn-ghost btn-sm" data-v="land">⛰️ บนบก</button><button class="btn-ghost btn-sm" data-v="sea">🌊 ใต้ทะเล</button></div>' +
+      '<div class="wtabs" id="qf"><button class="btn-ghost btn-sm" data-v="v">↕️ เลื่อนแนวดิ่ง</button><button class="btn-ghost btn-sm" data-v="h">↔️ เลื่อนแนวราบ</button></div>' +
+      '<div class="wtabs" id="qg"><button class="btn-ghost btn-sm" data-v="rock">🪨 พื้นหินแข็ง</button><button class="btn-ghost btn-sm" data-v="soft">🏙️ ตะกอนหนา (แบบกรุงเทพฯ)</button></div><div class="o"></div>';
+    var st = { s: 'sea', f: 'v', g: 'rock' }, rm = $('#m', el), rd = $('#d', el);
+    var f = function () {
+      var m = Number(rm.value), d = Number(rd.value); $('#qm', el).textContent = m.toFixed(1); $('#qd', el).textContent = d;
+      [['#qs', 's'], ['#qf', 'f'], ['#qg', 'g']].forEach(function (x) { $$(x[0] + ' button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.v === st[x[1]]); }); });
+      var r = R.filter(function (x) { return m >= x[0] && m < x[1] + 0.1; })[0] || R[8];
+      var dc = d < 50 ? ['ระดับตื้น (< 50 กม.)', 'var(--bad)'] : d <= 250 ? ['ลึกปานกลาง (50–250 กม.)', 'var(--earth)'] : ['ลึกมาก (250–650 กม.)', 'var(--brand)'];
+      var e = Math.pow(10, 1.5 * (m - 5)), et = e >= 1 ? '× ' + Math.round(e).toLocaleString('th-TH') : '÷ ' + Math.round(1 / e).toLocaleString('th-TH');
+      var shake = m - (d < 50 ? 0 : d <= 250 ? 1 : 2) + (st.g === 'soft' ? 0.7 : 0), sh = shake >= 7.5 ? 'รุนแรงมาก' : shake >= 6 ? 'แรง' : shake >= 4.5 ? 'ปานกลาง' : shake >= 3 ? 'เบา' : 'แทบไม่รู้สึก';
+      var ts = st.s === 'sea' && m >= 7 && st.f === 'v', miss = [];
+      if (st.s !== 'sea') miss.push('ไม่ได้เกิดในทะเล'); if (m < 7) miss.push('ขนาดต่ำกว่า 7'); if (st.f !== 'v') miss.push('รอยเลื่อนเลื่อนแนวราบ');
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ระดับ (ตาราง 1.2)', r[2], 'var(--earth)') + stat('อัตราการเกิดทั่วโลก', r[4]) + stat('ชนิดตามความลึก', dc[0], dc[1]) + stat('พลังงานเทียบขนาด 5.0', et, '#7c3aed') + stat('แรงสั่นใกล้จุดเหนือศูนย์ (ประมาณ)', sh, 'var(--bad)') + stat('สึนามิ', ts ? '⚠️ เสี่ยง' : 'ไม่เข้าเงื่อนไข', ts ? 'var(--bad)' : 'var(--ok, #15803d)') + '</div>' +
+        '<div>💥 ผลกระทบตามตำรา: ' + r[3] + (st.g === 'soft' ? '<br>🏙️ ชั้นตะกอนหนาขยายคลื่น อาคารจึงสั่นมากกว่าปกติ (ตำรา น.22)' : '') + (d >= 250 ? '<br>⬇️ ลึกมาก พลังงานอ่อนลงก่อนถึงผิวดิน ความรุนแรงที่ผิวดินจึงลดลง' : '') +
+        '<br>🌊 ' + (ts ? 'ครบ 3 เงื่อนไข: ใต้ทะเล + ขนาด ≥ 7 + เลื่อนแนวดิ่ง → อาจเกิดสึนามิ ช่วงคลื่นยาว 100–200 กม.' : 'ยังไม่เกิดสึนามิเพราะ ' + miss.join(', ')) + '</div><div class="small muted">ค่าพลังงานคำนวณจากสูตรขนาด–พลังงาน (เพิ่ม 1 หน่วย ≈ 32 เท่า) ส่วนแรงสั่นเป็นการประมาณเพื่อการเรียนรู้</div>';
+    };
+    rm.oninput = f; rd.oninput = f;
+    [['#qs', 's'], ['#qf', 'f'], ['#qg', 'g']].forEach(function (x) { $$(x[0] + ' button', el).forEach(function (b) { b.onclick = function () { st[x[1]] = b.dataset.v; f(); }; }); });
+    f();
+  },
   depth: function (el) {
     var L = [[0, 70, 'เปลือกโลก (crust)', '#7c2d12', 'ของแข็ง • เปลือกทวีป 10–60 กม. (ไซอัล) / เปลือกสมุทร 6–10 กม. (ไซมา) • อยู่เหนือแนวโมโฮ'],
       [70, 260, 'ฐานธรณีภาค (asthenosphere)', '#c2410c', 'เนื้อโลกส่วนบนที่หินหลอมบางส่วน อ่อนตัวแบบพลาสติก แผ่นธรณีภาคลอยอยู่บนชั้นนี้'],
