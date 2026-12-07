@@ -341,6 +341,31 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  dmc: function (el) {
+    var SC = {
+      fl: ['🌊 น้ำท่วมลุ่มน้ำ', [['ทำแผนที่เสี่ยงน้ำท่วมและเส้นทางอพยพ', 0], ['สร้างคันกั้นน้ำก่อนฤดูฝน', 0], ['ซ้อมอพยพผู้สูงอายุและเด็ก', 0], ['ตั้งศูนย์อำนวยการเฉพาะกิจ', 1], ['ส่ง SMS/Cell Broadcast เตือนระดับน้ำ', 1], ['เรือกู้ภัยค้นหาผู้ติดค้าง', 1], ['ประเมินความเสียหาย ขอเบิกงบกลาง', 2], ['ฟื้นฟูบ้าน ถนน และจิตใจผู้ประสบภัย', 2], ['ประเมินความเสี่ยงต่อเนื่อง ปรับแผน', 2]]],
+      ts: ['🌊 สึนามิชายฝั่งอันดามัน', [['ติดตั้งทุ่นและหอเตือนภัยสึนามิ', 0], ['ติดป้ายเส้นทางหนีขึ้นที่สูง', 0], ['ให้ความรู้นักท่องเที่ยวเรื่องน้ำลดผิดปกติ', 0], ['สั่งอพยพขึ้นที่สูงทันทีหลังแผ่นดินไหว', 1], ['ชุดเคลื่อนที่เร็วค้นหาและกู้ภัย', 1], ['รักษาพยาบาลฉุกเฉินและพิสูจน์อัตลักษณ์', 1], ['จัดการของบริจาค', 2], ['สร้างชุมชนที่ฟื้นคืนจากภัย', 2], ['บูรณะท่าเรือและที่พักอาศัย', 2]]],
+      ls: ['⛰️ ดินถล่มหมู่บ้านเชิงเขา', [['ปลูกป่าต้นน้ำ ฟื้นฟูความชุ่มชื้น', 0], ['ติดตั้งเครื่องวัดฝน ตั้งเกณฑ์ 100 มม./วัน', 0], ['อบรมอาสาสมัครเฝ้าระวังสัญญาณบอกเหตุ', 0], ['อพยพเมื่อน้ำในห้วยขุ่นและมีเสียงดัง', 1], ['จัดการจราจรและพื้นที่หลบภัย', 1], ['ประสานหน่วยงานข้างเคียง (cross jurisdiction)', 1], ['ติดตามประเมินความเสียหาย', 2], ['วางแผนฟื้นฟูและย้ายบ้านออกจากร่องห้วย', 2], ['ฟื้นฟูจิตใจผู้ประสบภัย', 2]]]
+    };
+    var PH = ['ก่อนเกิดภัย', 'ระหว่างเกิดภัย', 'หลังเกิดภัย'], cur = 'fl', ans = {};
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ห้องบัญชาการภัยพิบัติ: ทำอะไร ช่วงไหน</h3><div class="wtabs">' + Object.keys(SC).map(function (k) { return '<button class="btn-ghost btn-sm" data-s="' + k + '">' + SC[k][0] + '</button>'; }).join('') + '</div><p class="small">แตะปุ่มช่วงเวลาให้ทุกการ์ด แล้วกดตรวจ</p><div class="cards"></div><button class="btn btn-sm chk">ตรวจแผน</button><div class="o"></div>';
+    var draw = function () {
+      ans = {}; var L = SC[cur][1].map(function (x, i) { return [x, i]; }).sort(function (a, b) { return ((a[1] * 7) % 9) - ((b[1] * 7) % 9); });
+      $('.cards', el).innerHTML = L.map(function (r) { return '<div class="w" style="padding:8px;margin:6px 0" data-c="' + r[1] + '"><div class="small"><b>' + r[0][0] + '</b></div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">' + ['⏮ ก่อน', '⚠️ ระหว่าง', '🔁 หลัง'].map(function (p, j) { return '<button class="btn-ghost btn-sm" data-p="' + j + '">' + p + '</button>'; }).join('') + '</div></div>'; }).join('');
+      $$('[data-c]', el).forEach(function (c) { $$('[data-p]', c).forEach(function (b) { b.onclick = function () { ans[c.dataset.c] = +b.dataset.p; $$('[data-p]', c).forEach(function (x) { x.classList.toggle('on', x === b); }); }; }); });
+      $$('[data-s]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.s === cur); });
+      $('.o', el).innerHTML = '';
+    };
+    $$('[data-s]', el).forEach(function (b) { b.onclick = function () { cur = b.dataset.s; draw(); }; });
+    $('.chk', el).onclick = function () {
+      var A = SC[cur][1], ok = 0, pre = 0, miss = 0;
+      $$('[data-c]', el).forEach(function (c) { var i = +c.dataset.c, a = ans[i], good = a === A[i][1]; if (a === undefined) miss++; if (good) { ok++; if (A[i][1] === 0) pre++; } c.style.borderLeft = '6px solid ' + (a === undefined ? '#94a3b8' : good ? '#16a34a' : '#dc2626'); });
+      var loss = Math.max(10, 100 - pre * 22 - (ok - pre) * 6);
+      $('.o', el).innerHTML = '<div class="w"><b>ถูก ' + ok + '/9</b>' + (miss ? ' (ยังไม่เลือก ' + miss + ' ข้อ)' : '') + '<div>📉 ความสูญเสียที่คาดว่าจะเกิด ≈ <b>' + loss + '%</b> ของกรณีไม่เตรียมการ</div><div class="small">ขั้นก่อนเกิดภัยลดความสูญเสียได้มากที่สุด — ตำรา น.247 ให้องค์กรปกครองส่วนท้องถิ่นให้ความสำคัญกับขั้นตอนก่อนเกิดภัยมากที่สุด</div></div><div class="small muted">ร้อยละความสูญเสียเป็นค่าสมมติเพื่อการเรียนรู้</div>';
+      if (ok === 9 && typeof cheer === 'function') cheer();
+    };
+    draw();
+  },
   tsunami: function (el) {
     el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>สึนามิ: v = √(g × h)</h3>' +
       '<label>🌊 ความลึกของน้ำทะเล <b class="bd"></b> ม.<input type="range" class="rd" min="0" max="100" value="88"></label>' +
