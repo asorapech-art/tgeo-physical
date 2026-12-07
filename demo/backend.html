@@ -2,7 +2,7 @@
 <script src="gasmock.js"></script><script src="code.js"></script>
 <script>
 (function () {
-  var KEY = 'tgeo_demo_db_v1', M = window.__mock;
+  var KEY = 'tgeo_demo_db_v2', M = window.__mock;
   var raw = null; try { raw = localStorage.getItem(KEY); } catch (e) {}
   if (raw) {
     var db = JSON.parse(raw);
@@ -17,7 +17,7 @@
       ['4.1',4,'ภูมิศาสตร์สิ่งแวดล้อม','สิ่งแวดล้อมและระบบนิเวศ','175–192','กำลังจัดทำ'],['4.2',4,'ภูมิศาสตร์สิ่งแวดล้อม','ปัญหาสิ่งแวดล้อม มลพิษและการจัดการ','193–212','กำลังจัดทำ'],['4.3',4,'ภูมิศาสตร์สิ่งแวดล้อม','การพัฒนาที่ยั่งยืนและข้อตกลงสิ่งแวดล้อมระหว่างประเทศ','213–217','กำลังจัดทำ'],
       ['5.1',5,'ภัยธรรมชาติและการจัดการภัยพิบัติ','ภัยธรรมชาติ: นิยาม ลักษณะ และความเปราะบาง','223–226','กำลังจัดทำ'],['5.2',5,'ภัยธรรมชาติและการจัดการภัยพิบัติ','ภัยด้านสภาพภูมิอากาศ','227–234','กำลังจัดทำ'],['5.3',5,'ภัยธรรมชาติและการจัดการภัยพิบัติ','ธรณีพิบัติภัย','235–243','กำลังจัดทำ'],['5.4',5,'ภัยธรรมชาติและการจัดการภัยพิบัติ','การจัดการภัยพิบัติทางธรรมชาติ','244–250','กำลังจัดทำ']];
     out.getRange(2, 1, U.length, 9).setValues(U.map(function (u) { return ["'" + u[0], u[1], u[2], u[3], "'" + u[4], 'content/' + u[0].replace('.', '-') + '.json', u[5], '', '']; }));
-    handle('register', { studentId: '11111', prefix: 'นาย', firstName: 'ทดลอง', lastName: 'ระบบ', room: 'ม.5/1', number: 1, password: '1234' });
+    handle('register', { type: 'school', studentId: '11111', prefix: 'นาย', firstName: 'ทดลอง', lastName: 'ระบบ', grade: 'ม.5', roomNo: 1, number: 1, password: '1234' });
   }
   window.__save = function () {
     try { localStorage.setItem(KEY, JSON.stringify({ sheets: M.SS.sheets.map(function (s) { return { n: s.n, d: s.d.map(function (r) { return r ? r.map(function (v) { return v instanceof Date ? { __d: v.getTime() } : v; }) : r; }) }; }), cache: M.cache })); } catch (e) {}

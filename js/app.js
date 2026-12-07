@@ -44,7 +44,7 @@ function boot() {
 }
 function afterAuth(r) {
   TOKEN = r.token; ME = r.student; PROG = r.progress || {}; store('tgeo_token', TOKEN);
-  $('#who').innerHTML = esc(ME.prefix + ME.first) + '<br><small>' + esc(ME.room) + '</small> <button class="btn-ghost btn-sm" id="bOut">ออก</button>';
+  $('#who').innerHTML = esc(ME.prefix + ME.first) + '<br><small>' + esc(ME.type === 'ภายนอก' ? ME.school : ME.room) + '</small> <button class="btn-ghost btn-sm" id="bOut">ออก</button>';
   $('#bOut').onclick = logout;
   goHome();
 }
@@ -52,19 +52,32 @@ function logout() { call('logout', {}, true).finally(function () { TOKEN = null;
 
 /* ---------------- login ---------------- */
 var STRATA = '<svg class="strata" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C80 20 160 55 240 35 S360 25 400 38 V120 H0Z" fill="#c2410c"/><path d="M0 62 C90 48 170 78 260 60 S360 52 400 64 V120 H0Z" fill="#ea8a3a"/><path d="M0 84 C100 74 190 96 280 84 S370 78 400 86 V120 H0Z" fill="#f2c27b"/><path d="M0 102 C120 96 220 110 300 102 S380 98 400 104 V120 H0Z" fill="#7c2d12"/></svg>';
+var PROVINCES = 'กรุงเทพมหานคร,กระบี่,กาญจนบุรี,กาฬสินธุ์,กำแพงเพชร,ขอนแก่น,จันทบุรี,ฉะเชิงเทรา,ชลบุรี,ชัยนาท,ชัยภูมิ,ชุมพร,เชียงราย,เชียงใหม่,ตรัง,ตราด,ตาก,นครนายก,นครปฐม,นครพนม,นครราชสีมา,นครศรีธรรมราช,นครสวรรค์,นนทบุรี,นราธิวาส,น่าน,บึงกาฬ,บุรีรัมย์,ปทุมธานี,ประจวบคีรีขันธ์,ปราจีนบุรี,ปัตตานี,พระนครศรีอยุธยา,พะเยา,พังงา,พัทลุง,พิจิตร,พิษณุโลก,เพชรบุรี,เพชรบูรณ์,แพร่,ภูเก็ต,มหาสารคาม,มุกดาหาร,แม่ฮ่องสอน,ยโสธร,ยะลา,ร้อยเอ็ด,ระนอง,ระยอง,ราชบุรี,ลพบุรี,ลำปาง,ลำพูน,เลย,ศรีสะเกษ,สกลนคร,สงขลา,สตูล,สมุทรปราการ,สมุทรสงคราม,สมุทรสาคร,สระแก้ว,สระบุรี,สิงห์บุรี,สุโขทัย,สุพรรณบุรี,สุราษฎร์ธานี,สุรินทร์,หนองคาย,หนองบัวลำภู,อ่างทอง,อำนาจเจริญ,อุดรธานี,อุตรดิตถ์,อุทัยธานี,อุบลราชธานี'.split(',');
 function showLogin(tab) {
-  var rooms = CFG.classes.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('');
-  render('<div class="hero" style="padding-bottom:120px">' + STRATA + '<div class="mitr" style="opacity:.85">บทเรียนออนไลน์ • โครงการ สอวน. ภูมิศาสตร์</div><h1>ภูมิศาสตร์กายภาพ</h1><p>เรียนตามตำรา สอวน. ทีละหน่วย ด้วยภาพจริงจากตำรา กิจกรรมแตะ–ลาก–เลื่อน เกม และข้อสอบจริง TGeo พร้อมเฉลยละเอียด</p></div>' +
+  var gopt = CFG.grades.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('');
+  var ropt = ''; for (var i = 1; i <= CFG.maxRoom; i++) ropt += '<option value="' + i + '">ห้อง ' + i + '</option>';
+  var popt = '<option value="">— เลือกจังหวัด —</option>' + PROVINCES.map(function (p) { return '<option>' + p + '</option>'; }).join('');
+  var pre = '<div style="width:120px"><label>คำนำหน้า</label><select id="rPre"><option>นาย</option><option>นางสาว</option><option>เด็กชาย</option><option>เด็กหญิง</option></select></div><div class="grow"><label>ชื่อ</label><input id="rFn" autocomplete="given-name"></div><div class="grow"><label>นามสกุล</label><input id="rLn" autocomplete="family-name"></div>';
+  render('<div class="hero" style="padding-bottom:120px">' + STRATA + '<div class="mitr" style="opacity:.85">บทเรียนออนไลน์ • โครงการ สอวน. ภูมิศาสตร์</div><h1>ภูมิศาสตร์กายภาพ</h1><p>เรียนตามตำรา สอวน. ทีละหน่วย ด้วยภาพจริงจากตำรา กิจกรรมแตะ–ลาก–เลื่อน เกม และข้อสอบจริง TGeo พร้อมเฉลยละเอียด' + (CFG.openExternal ? ' • นักเรียนโรงเรียนอื่นร่วมเรียนได้' : '') + '</p></div>' +
     '<div class="card" style="margin-top:-60px;position:relative"><div class="row" style="margin-bottom:6px"><button class="btn-ghost ' + (tab === 'reg' ? '' : 'on') + '" id="tL">เข้าสู่ระบบ</button><button class="btn-ghost ' + (tab === 'reg' ? 'on' : '') + '" id="tR">ลงทะเบียนใหม่</button></div>' +
-    '<div id="fL" class="' + (tab === 'reg' ? 'hide' : '') + '"><label>เลขประจำตัวนักเรียน</label><input id="lId" inputmode="numeric" autocomplete="username"><label>รหัสผ่าน</label><input id="lPw" type="password" autocomplete="current-password"><div id="lErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn" style="width:100%;margin-top:12px" id="bLogin">เข้าสู่ระบบ</button><p class="small muted">ลืมรหัสผ่าน แจ้งครูเพื่อรีเซ็ต</p></div>' +
-    '<div id="fR" class="' + (tab === 'reg' ? '' : 'hide') + '">' + (CFG.openRegister ? '<div class="row"><div style="width:120px"><label>คำนำหน้า</label><select id="rPre"><option>นาย</option><option>นางสาว</option><option>เด็กชาย</option><option>เด็กหญิง</option></select></div><div class="grow"><label>ชื่อ</label><input id="rFn"></div><div class="grow"><label>นามสกุล</label><input id="rLn"></div></div>' +
-      '<div class="row"><div class="grow"><label>เลขประจำตัว</label><input id="rId" inputmode="numeric"></div><div style="width:130px"><label>ห้อง</label><select id="rRoom">' + rooms + '</select></div><div style="width:90px"><label>เลขที่</label><input id="rNo" type="number" min="1" max="70"></div></div>' +
-      '<label>ตั้งรหัสผ่าน (อย่างน้อย 4 ตัว)</label><input id="rPw" type="password" autocomplete="new-password"><div id="rErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn-earth" style="width:100%;margin-top:12px" id="bReg">ลงทะเบียน</button>' : '<p class="muted">ขณะนี้ปิดการลงทะเบียน กรุณาติดต่อครู</p>') + '</div></div>');
+    '<div id="fL" class="' + (tab === 'reg' ? 'hide' : '') + '"><label>เลขประจำตัว หรืออีเมล (นักเรียนโรงเรียนอื่น)</label><input id="lId" autocomplete="username" autocapitalize="off"><label>รหัสผ่าน</label><input id="lPw" type="password" autocomplete="current-password"><div id="lErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn" style="width:100%;margin-top:12px" id="bLogin">เข้าสู่ระบบ</button><p class="small muted">ลืมรหัสผ่าน แจ้งครูผู้ดูแลระบบเพื่อรีเซ็ต</p></div>' +
+    '<div id="fR" class="' + (tab === 'reg' ? '' : 'hide') + '">' + (CFG.openRegister ?
+      '<div class="small muted">ฉันเป็น</div><div class="wtabs"><button class="btn-ghost btn-sm on" data-rt="school">🏫 นักเรียน' + esc(CFG.schoolName) + '</button>' + (CFG.openExternal ? '<button class="btn-ghost btn-sm" data-rt="external">🌏 นักเรียนโรงเรียนอื่น</button>' : '') + '</div>' +
+      '<div class="row">' + pre + '</div>' +
+      '<div id="rS"><label>เลขประจำตัวนักเรียน</label><input id="rId" inputmode="numeric"><div class="row"><div class="grow"><label>ระดับชั้น</label><select id="rG">' + gopt + '</select></div><div class="grow"><label>ห้อง</label><select id="rRoom">' + ropt + '</select></div><div style="width:90px"><label>เลขที่</label><input id="rNo" type="number" min="1" max="70"></div></div></div>' +
+      '<div id="rE" class="hide"><label>อีเมล (ใช้เข้าสู่ระบบ)</label><input id="rEm" type="email" autocomplete="email" autocapitalize="off"><label>ชื่อโรงเรียน</label><input id="rSc" placeholder="เช่น โรงเรียนบุรีรัมย์พิทยาคม"><div class="row"><div class="grow"><label>จังหวัด</label><select id="rPv">' + popt + '</select></div><div class="grow"><label>ระดับชั้น</label><select id="rGE">' + gopt + '<option>อื่น ๆ</option></select></div></div></div>' +
+      '<label>ตั้งรหัสผ่าน (อย่างน้อย 4 ตัว)</label><input id="rPw" type="password" autocomplete="new-password"><div id="rErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn-earth" style="width:100%;margin-top:12px" id="bReg">ลงทะเบียน</button>'
+      : '<p class="muted">ขณะนี้ปิดการลงทะเบียน กรุณาติดต่อครู</p>') + '</div></div>');
+  var RT = 'school';
   $('#tL').onclick = function () { showLogin(); }; $('#tR').onclick = function () { showLogin('reg'); };
-  $('#bLogin').onclick = function () { call('login', { studentId: $('#lId').value, password: $('#lPw').value }).then(afterAuth).catch(function (e) { $('#lErr').textContent = e; }); };
+  $$('[data-rt]').forEach(function (b) { b.onclick = function () { RT = b.dataset.rt; $$('[data-rt]').forEach(function (x) { x.classList.toggle('on', x === b); }); $('#rS').classList.toggle('hide', RT !== 'school'); $('#rE').classList.toggle('hide', RT === 'school'); }; });
+  $('#bLogin').onclick = function () { call('login', { studentId: $('#lId').value.trim(), password: $('#lPw').value }).then(afterAuth).catch(function (e) { $('#lErr').textContent = e; }); };
   $('#lPw').onkeydown = function (e) { if (e.key === 'Enter') $('#bLogin').click(); };
   if ($('#bReg')) $('#bReg').onclick = function () {
-    call('register', { prefix: $('#rPre').value, firstName: $('#rFn').value, lastName: $('#rLn').value, studentId: $('#rId').value, room: $('#rRoom').value, number: $('#rNo').value, password: $('#rPw').value }).then(afterAuth).catch(function (e) { $('#rErr').textContent = e; });
+    var p = { prefix: $('#rPre').value, firstName: $('#rFn').value, lastName: $('#rLn').value, password: $('#rPw').value, type: RT };
+    if (RT === 'school') { p.studentId = $('#rId').value; p.grade = $('#rG').value; p.roomNo = $('#rRoom').value; p.number = $('#rNo').value; }
+    else { p.email = $('#rEm').value; p.school = $('#rSc').value; p.province = $('#rPv').value; p.grade = $('#rGE').value; }
+    call('register', p).then(afterAuth).catch(function (e) { $('#rErr').textContent = e; });
   };
 }
 
@@ -470,7 +483,7 @@ function myCerts() {
 }
 function certHTML(c, verified) {
   var url = (c.site || location.href.split('#')[0]) + '#verify=' + encodeURIComponent(c.no);
-  return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div><div>' + esc(c.room ? 'ห้อง ' + c.room : '') + '</div><p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
+  return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div><div>' + esc(c.room ? (/^ม\.\d/.test(c.room) ? 'ห้อง ' + c.room : c.room) : '') + '</div><p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
     '<div class="signs"><div>' + esc(c.teacher) + '<br>' + esc(c.teacherPosition) + '</div>' + (c.director ? '<div>' + esc(c.director) + '<br>' + esc(c.directorPosition) + '</div>' : '') + '</div><div class="row" style="justify-content:center;margin-top:16px"><div id="qr"></div><div class="small muted" style="text-align:left">เลขที่ ' + esc(c.no) + '<br>สแกนเพื่อตรวจสอบ' + (verified ? '' : '') + '</div></div></div>' +
     '<script type="text/x" id="qrurl">' + esc(url) + '<\/script>';
 }
@@ -484,8 +497,8 @@ function verifyView(no) {
 function leaderboard(scope) {
   scope = typeof scope === 'string' ? scope : 'mine';
   call('leaderboard', { room: scope }).then(function (d) {
-    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🏆 กระดานคะแนน</h2><div class="wtabs"><button class="btn-ghost btn-sm ' + (scope === 'mine' ? 'on' : '') + '" data-s="mine">ห้องของฉัน</button><button class="btn-ghost btn-sm ' + (scope === 'all' ? 'on' : '') + '" data-s="all">ทุกห้อง</button></div>' +
-      '<div class="tablewrap"><table class="lb"><tr><th>#</th><th>ชื่อ</th><th>ห้อง</th><th>ผ่าน (หน่วย)</th><th>แต้ม</th></tr>' + d.top.map(function (r) { return '<tr><td class="' + (r.me ? 'me' : '') + '">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank) + '</td><td class="' + (r.me ? 'me' : '') + '">' + esc(r.name) + (r.me ? ' (ฉัน)' : '') + '</td><td>' + esc(r.room) + '</td><td>' + r.done + '</td><td><b>' + r.pts + '</b></td></tr>'; }).join('') + '</table></div>' +
+    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🏆 กระดานคะแนน</h2><div class="wtabs"><button class="btn-ghost btn-sm ' + (scope === 'mine' ? 'on' : '') + '" data-s="mine">' + (ME.type === 'ภายนอก' ? 'โรงเรียนของฉัน' : 'ห้องของฉัน') + '</button><button class="btn-ghost btn-sm ' + (scope === 'all' ? 'on' : '') + '" data-s="all">ทุกห้อง</button></div>' +
+      '<div class="tablewrap"><table class="lb"><tr><th>#</th><th>ชื่อ</th><th>ห้อง/โรงเรียน</th><th>ผ่าน (หน่วย)</th><th>แต้ม</th></tr>' + (d.top.length ? '' : '<tr><td colspan="5" class="muted">ยังไม่มีคะแนน เริ่มเรียนเพื่อขึ้นกระดาน</td></tr>') + d.top.map(function (r) { return '<tr><td class="' + (r.me ? 'me' : '') + '">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank) + '</td><td class="' + (r.me ? 'me' : '') + '">' + esc(r.name) + (r.me ? ' (ฉัน)' : '') + '</td><td>' + esc(r.room) + '</td><td>' + r.done + '</td><td><b>' + r.pts + '</b></td></tr>'; }).join('') + '</table></div>' +
       (d.me && d.me.rank > 20 ? '<p>อันดับของฉัน: ' + d.me.rank + ' จาก ' + d.total + '</p>' : '') + '</div>');
     $('#bBack').onclick = goHome; $$('[data-s]').forEach(function (b) { b.onclick = function () { leaderboard(b.dataset.s); }; });
   });
@@ -508,12 +521,13 @@ function adminStudents(room) {
   room = room || '';
   call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
     var units = openUnits().map(function (o) { return o.code; });
-    var rooms = '<select id="ar" style="width:auto"><option value="">ทุกห้อง</option>' + CFG.classes.map(function (r) { return '<option ' + (r === room ? 'selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select>';
+    var opts = [['', 'ทุกคน'], ['นางรอง', 'นักเรียน' + CFG.schoolName + ' ทั้งหมด'], ['ภายนอก', 'นักเรียนโรงเรียนอื่น']].concat(CFG.grades.map(function (g) { return [g, g + ' ทุกห้อง']; })).concat(CFG.classes.map(function (r) { return [r, r]; }));
+    var rooms = '<select id="ar" style="width:auto">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '" ' + (o[0] === room ? 'selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
     render(adminTabs('s') + '<div class="card"><div class="row"><b class="grow">ผู้เรียน ' + list.length + ' คน</b>' + rooms + '<button class="btn-ghost btn-sm" id="csv">📋 คัดลอกเป็นตาราง</button></div><div class="tablewrap"><table><tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ</th>' + units.map(function (c) { return '<th>' + esc(c) + '<br><small>ก่อน/หลัง</small></th>'; }).join('') + '<th>แต้ม</th><th>เข้าใช้ล่าสุด</th><th></th></tr>' +
-      list.map(function (s) { return '<tr><td>' + esc(s.room) + '</td><td>' + s.no + '</td><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + '</small></td>' + units.map(function (c) { var x = s.units[c]; return '<td style="background:' + (x && x.pass ? '#dcfce7' : x ? '#fef9c3' : '#fff') + '">' + (x ? esc(x.pre === '' ? '-' : x.pre) + ' / ' + esc(x.post === '' ? '-' : x.post) + (x.pass ? ' 🏅' : '') : '-') + '</td>'; }).join('') + '<td>' + (s.prog ? s.prog.pts : 0) + '</td><td>' + esc(s.last) + '</td><td><button class="btn-ghost btn-sm" data-rs="' + esc(s.id) + '">รีเซ็ตรหัส</button></td></tr>'; }).join('') + '</table></div></div>');
+      list.map(function (s) { return '<tr><td>' + esc(s.room) + '</td><td>' + (s.no || '-') + '</td><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + (s.type === 'ภายนอก' ? ' • ' + esc(s.school) + ' จ.' + esc(s.province) + ' ' + esc(s.grade) : '') + '</small></td>' + units.map(function (c) { var x = s.units[c]; return '<td style="background:' + (x && x.pass ? '#dcfce7' : x ? '#fef9c3' : '#fff') + '">' + (x ? esc(x.pre === '' ? '-' : x.pre) + ' / ' + esc(x.post === '' ? '-' : x.post) + (x.pass ? ' 🏅' : '') : '-') + '</td>'; }).join('') + '<td>' + (s.prog ? s.prog.pts : 0) + '</td><td>' + esc(s.last) + '</td><td><button class="btn-ghost btn-sm" data-rs="' + esc(s.id) + '">รีเซ็ตรหัส</button></td></tr>'; }).join('') + '</table></div></div>');
     bindTabs(); $('#ar').onchange = function () { adminStudents(this.value); };
     $$('[data-rs]').forEach(function (b) { b.onclick = function () { if (b.dataset.sure) { call('adminReset', { token: ADM.token, studentId: b.dataset.rs }).then(function (m) { toast(m); }); } else { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; } }; });
-    $('#csv').onclick = function () { var t = ['ห้อง\tเลขที่\tเลขประจำตัว\tชื่อ\t' + units.map(function (c) { return c + ' ก่อน\t' + c + ' หลัง'; }).join('\t') + '\tแต้ม'].concat(list.map(function (s) { return [s.room, s.no, s.id, s.name].concat([].concat.apply([], units.map(function (c) { var x = s.units[c] || {}; return [x.pre === undefined ? '' : x.pre, x.post === undefined ? '' : x.post]; })), [s.prog ? s.prog.pts : 0]).join('\t'); })).join('\n');
+    $('#csv').onclick = function () { var t = ['ห้อง\tเลขที่\tเลขประจำตัว/อีเมล\tชื่อ\tประเภท\tโรงเรียน\tจังหวัด\t' + units.map(function (c) { return c + ' ก่อน\t' + c + ' หลัง'; }).join('\t') + '\tแต้ม'].concat(list.map(function (s) { return [s.room, s.no, s.id, s.name, s.type, s.school, s.province].concat([].concat.apply([], units.map(function (c) { var x = s.units[c] || {}; return [x.pre === undefined ? '' : x.pre, x.post === undefined ? '' : x.post]; })), [s.prog ? s.prog.pts : 0]).join('\t'); })).join('\n');
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้ ใช้ข้อมูลในแท็บ ผลรายหน่วย แทน'); }); };
   });
 }

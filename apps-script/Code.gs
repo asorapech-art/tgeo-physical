@@ -15,7 +15,7 @@ var SH = {
   ATT: 'ประวัติการทำแบบทดสอบ', LOG: 'ประวัติการเข้าใช้', CERT: 'เกียรติบัตร', TASK: 'ใบงาน', STAT: 'สถิติข้อสอบ'
 };
 var HEAD = {
-  STU: ['เลขประจำตัว', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ห้อง', 'เลขที่', 'passwordHash', 'salt', 'วันที่ลงทะเบียน', 'เข้าใช้ล่าสุด', 'จำนวนครั้งที่เข้าใช้'],
+  STU: ['เลขประจำตัว/อีเมล', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ห้อง', 'เลขที่', 'passwordHash', 'salt', 'วันที่ลงทะเบียน', 'เข้าใช้ล่าสุด', 'จำนวนครั้งที่เข้าใช้', 'ประเภท', 'โรงเรียน', 'จังหวัด', 'ระดับชั้น'],
   PROG: ['เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'หน่วยที่ผ่าน', 'กำลังเรียน', 'แต้มสะสม', 'อัปเดตล่าสุด', 'progressJSON'],
   RES: ['เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'ก่อนเรียน (ร้อยละ)', 'หลังเรียนสูงสุด (ร้อยละ)', 'หลังเรียนครั้งแรก (ร้อยละ)', 'จำนวนครั้งสอบหลังเรียน', 'แบบฝึกเฉลี่ย (ร้อยละ)', 'ผ่าน', 'เลขเกียรติบัตร', 'อัปเดตล่าสุด'],
   ATT: ['วันเวลา', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'ขั้นตอน', 'รายการ', 'คะแนน', 'เต็ม', 'ร้อยละ', 'ผล'],
@@ -31,7 +31,9 @@ var DEFAULTS = [
   ['teacherPosition', 'ครูผู้สอน', 'ตำแหน่งครูผู้สอน'],
   ['directorName', '', 'ผู้ลงนามคนที่ 2'],
   ['directorPosition', 'ผู้อำนวยการโรงเรียนนางรอง', 'ตำแหน่งผู้ลงนามคนที่ 2'],
-  ['classes', 'ม.4/1,ม.4/2,ม.5/1,ม.5/2,ม.6/1,ม.6/2', 'รายชื่อห้อง คั่นด้วยจุลภาค'],
+  ['grades', 'ม.1,ม.2,ม.3,ม.4,ม.5,ม.6', 'ระดับชั้นที่ลงทะเบียนได้ คั่นด้วยจุลภาค'],
+  ['maxRoom', 20, 'จำนวนห้องสูงสุดต่อระดับชั้น (นักเรียนโรงเรียนนางรอง)'],
+  ['openExternal', 'TRUE', 'TRUE = เปิดให้นักเรียนโรงเรียนอื่นลงทะเบียน (ใช้อีเมลเข้าสู่ระบบ)'],
   ['passPercent', 70, 'เกณฑ์ผ่าน (ร้อยละ)'],
   ['gamePass', 60, 'เกณฑ์ผ่านเกม (ร้อยละ)'],
   ['weightExercise', 30, ''], ['weightPost', 70, ''], ['weightTask', 0, ''],
@@ -77,7 +79,7 @@ var API = {
     var s = settings();
     return {
       courseName: s.courseName, schoolName: s.schoolName, teacherName: s.teacherName,
-      classes: String(s.classes).split(',').map(trim).filter(String),
+      grades: grades(s), maxRoom: num(s.maxRoom) || 20, openExternal: bool(s.openExternal), classes: rooms(s),
       passPercent: num(s.passPercent), gamePass: num(s.gamePass), testCount: num(s.testCount) || 20,
       lockOrder: bool(s.lockOrder), openRegister: bool(s.openRegister),
       outline: outline()
@@ -85,30 +87,46 @@ var API = {
   },
 
   register: function (p) {
-    var s = settings();
+    var s = settings(), ext = p.type === 'external';
     if (!bool(s.openRegister)) throw new Error('ขณะนี้ปิดการลงทะเบียน กรุณาติดต่อครู');
-    var id = clean(p.studentId), pw = String(p.password || '');
-    if (!/^\d{4,10}$/.test(id)) throw new Error('เลขประจำตัวต้องเป็นตัวเลข 4–10 หลัก');
+    if (ext && !bool(s.openExternal)) throw new Error('ขณะนี้ยังไม่เปิดรับนักเรียนโรงเรียนอื่น');
     if (!p.prefix || !clean(p.firstName) || !clean(p.lastName)) throw new Error('กรอกคำนำหน้า ชื่อ และนามสกุลให้ครบ');
-    var rooms = String(s.classes).split(',').map(trim);
-    if (rooms.indexOf(p.room) < 0) throw new Error('กรุณาเลือกห้องเรียน');
-    var no = parseInt(p.number, 10);
-    if (!(no >= 1 && no <= 70)) throw new Error('เลขที่ไม่ถูกต้อง');
+    var pw = String(p.password || ''), gs = grades(s), grade = String(p.grade || ''), id, room, no = '', school, province = '';
     if (pw.length < 4) throw new Error('รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร');
+    if (ext) {
+      id = clean(p.email).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id) || id.length > 100) throw new Error('อีเมลไม่ถูกต้อง');
+      school = clean(p.school); province = clean(p.province);
+      if (school.length < 3 || school.length > 120) throw new Error('กรอกชื่อโรงเรียนให้ครบ');
+      if (!province) throw new Error('กรุณาเลือกจังหวัด');
+      if (gs.indexOf(grade) < 0 && grade !== 'อื่น ๆ') throw new Error('กรุณาเลือกระดับชั้น');
+      room = 'ภายนอก';
+    } else {
+      id = clean(p.studentId);
+      if (!/^\d{4,10}$/.test(id)) throw new Error('เลขประจำตัวต้องเป็นตัวเลข 4–10 หลัก');
+      var rn = parseInt(p.roomNo, 10);
+      if (gs.indexOf(grade) < 0) throw new Error('กรุณาเลือกระดับชั้น');
+      if (!(rn >= 1 && rn <= (num(s.maxRoom) || 20))) throw new Error('กรุณาเลือกห้อง');
+      no = parseInt(p.number, 10);
+      if (!(no >= 1 && no <= 70)) throw new Error('เลขที่ไม่ถูกต้อง');
+      room = grade + '/' + rn; school = s.schoolName;
+    }
     return locked(function () {
       var sh = sheet('STU');
-      if (findRow(sh, id)) throw new Error('เลขประจำตัวนี้ลงทะเบียนแล้ว ถ้าลืมรหัสผ่านให้ติดต่อครู');
+      if (findRow(sh, id)) throw new Error(ext ? 'อีเมลนี้ลงทะเบียนแล้ว ถ้าลืมรหัสผ่านให้ติดต่อครู' : 'เลขประจำตัวนี้ลงทะเบียนแล้ว ถ้าลืมรหัสผ่านให้ติดต่อครู');
       var salt = Utilities.getUuid().slice(0, 8), now = new Date();
-      sh.appendRow(["'" + id, p.prefix, clean(p.firstName), clean(p.lastName), p.room, no, hash(pw, salt), salt, now, now, 1]);
-      var stu = { id: id, prefix: p.prefix, first: clean(p.firstName), last: clean(p.lastName), room: p.room, no: no };
-      log(stu, 'ลงทะเบียน', '');
+      sh.appendRow([ext ? id : "'" + id, p.prefix, clean(p.firstName), clean(p.lastName), room, no, hash(pw, salt), salt, now, now, 1, ext ? 'ภายนอก' : 'นางรอง', school, province, grade]);
+      var stu = { id: id, prefix: p.prefix, first: clean(p.firstName), last: clean(p.lastName), room: room, no: no, type: ext ? 'ภายนอก' : 'นางรอง', school: school, province: province, grade: grade };
+      log(stu, 'ลงทะเบียน', ext ? school + ' จ.' + province : '');
       return session(stu);
     });
   },
 
   login: function (p) {
-    var id = clean(p.studentId), sh = sheet('STU'), r = findRow(sh, id);
-    if (!r) throw new Error('ไม่พบเลขประจำตัวนี้ กรุณาลงทะเบียนก่อน');
+    var id = clean(p.studentId), sh = sheet('STU');
+    if (id.indexOf('@') >= 0) id = id.toLowerCase();
+    var r = findRow(sh, id);
+    if (!r) throw new Error('ไม่พบเลขประจำตัวหรืออีเมลนี้ กรุณาลงทะเบียนก่อน');
     var v = r.values;
     if (hash(String(p.password || ''), v[7]) !== v[6]) throw new Error('รหัสผ่านไม่ถูกต้อง');
     sh.getRange(r.row, 10, 1, 2).setValues([[new Date(), (num(v[10]) || 0) + 1]]);
@@ -202,9 +220,11 @@ var API = {
 
   leaderboard: function (p) {
     var stu = auth(p.token), rows = data('PROG'), sRows = data('STU'), names = {};
-    sRows.forEach(function (r) { names[sid(r[0])] = r[1] + r[2] + ' ' + String(r[3]).charAt(0) + '.'; });
-    var list = rows.map(function (r) { return { id: sid(r[0]), name: names[sid(r[0])] || r[1], room: r[2], done: num(r[3]), pts: num(r[5]) }; })
-      .filter(function (x) { return !p.room || p.room === 'all' || x.room === (p.room === 'mine' ? stu.room : p.room); })
+    var grp = {};
+    sRows.forEach(function (r) { var k = sid(r[0]); names[k] = r[1] + r[2] + ' ' + String(r[3]).charAt(0) + '.'; grp[k] = r[11] === 'ภายนอก' ? String(r[12]) : String(r[4]); });
+    var mine = stu.type === 'ภายนอก' ? stu.school : stu.room;
+    var list = rows.map(function (r) { var k = sid(r[0]); return { id: k, name: names[k] || r[1], room: grp[k] || r[2], done: num(r[3]), pts: num(r[5]) }; })
+      .filter(function (x) { return !p.room || p.room === 'all' || x.room === (p.room === 'mine' ? mine : p.room); })
       .sort(function (a, b) { return b.pts - a.pts || b.done - a.done; });
     list.forEach(function (x, i) { x.rank = i + 1; x.me = x.id === stu.id; });
     var me = list.filter(function (x) { return x.me; })[0] || null;
@@ -247,9 +267,9 @@ var API = {
     admin(p.token);
     var res = {}; data('RES').forEach(function (r) { var k = sid(r[0]); (res[k] = res[k] || {})[sid(r[3])] = { pre: r[4], post: r[5], first: r[6], n: r[7], ex: r[8], pass: r[9] === 'ผ่าน', cert: r[10] }; });
     var prog = {}; data('PROG').forEach(function (r) { prog[sid(r[0])] = { done: num(r[3]), cur: r[4], pts: num(r[5]), at: fmt(r[6]) }; });
-    return data('STU').filter(function (r) { return !p.room || r[4] === p.room; }).map(function (r) {
-      var id = sid(r[0]);
-      return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), last: fmt(r[9]), logins: num(r[10]), units: res[id] || {}, prog: prog[id] || null };
+    return data('STU').filter(function (r) { return !p.room || r[4] === p.room || (p.room === 'นางรอง' && r[11] !== 'ภายนอก') || (p.room.indexOf('ม.') === 0 && p.room.indexOf('/') < 0 && String(r[4]).indexOf(p.room + '/') === 0); }).map(function (r) {
+      var id = sid(r[0]), ext = r[11] === 'ภายนอก';
+      return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), last: fmt(r[9]), logins: num(r[10]), type: ext ? 'ภายนอก' : 'นางรอง', school: String(r[12] || ''), province: String(r[13] || ''), grade: String(r[14] || ''), units: res[id] || {}, prog: prog[id] || null };
     }).sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; });
   },
   adminTasks: function (p) {
@@ -338,7 +358,9 @@ function auth(t) {
   return JSON.parse(raw);
 }
 function admin(t) { if (!t || !CacheService.getScriptCache().get('a_' + t)) throw new Error('SESSION_EXPIRED'); }
-function toStudent(v) { return { id: sid(v[0]), prefix: v[1], first: v[2], last: v[3], room: v[4], no: num(v[5]) }; }
+function toStudent(v) { return { id: sid(v[0]), prefix: v[1], first: v[2], last: v[3], room: v[4], no: num(v[5]), type: v[11] === 'ภายนอก' ? 'ภายนอก' : 'นางรอง', school: String(v[12] || ''), province: String(v[13] || ''), grade: String(v[14] || '') }; }
+function grades(s) { return String(s.grades || 'ม.1,ม.2,ม.3,ม.4,ม.5,ม.6').split(',').map(trim).filter(String); }
+function rooms(s) { var n = num(s.maxRoom) || 20, out = []; grades(s).forEach(function (g) { for (var i = 1; i <= n; i++) out.push(g + '/' + i); }); return out; }
 function full(s) { return s.prefix + s.first + ' ' + s.last; }
 function loadProg(id) { var r = findRow(sheet('PROG'), id); return r ? safe(r.values[7]) : {}; }
 function unitProg(prog, code) { prog.units = prog.units || {}; var u = prog.units[code] = prog.units[code] || {}; u.steps = u.steps || {}; return u; }
@@ -385,7 +407,7 @@ function issueCert(stu, type, title, score) {
   return locked(function () {
     var s = settings(), sh = sheet('CERT'), n = sh.getLastRow();
     var no = (s.certPrefix || 'TGEO') + '-' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yy') + '-' + ('0000' + n).slice(-4);
-    sh.appendRow([no, new Date(), "'" + stu.id, full(stu), stu.room, type, title, score]);
+    sh.appendRow([no, new Date(), stu.type === 'ภายนอก' ? stu.id : "'" + stu.id, full(stu), stu.type === 'ภายนอก' ? stu.school + (stu.province ? ' จ.' + stu.province : '') : stu.room, type, title, score]);
     return no;
   });
 }

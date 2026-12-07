@@ -32,7 +32,7 @@ header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff}
 header .wrap{display:flex;align-items:center;gap:10px;padding:10px 16px}
 .logo{display:flex;gap:10px;align-items:center;cursor:pointer}.logo svg{flex:none}
 .logo b{font-family:Mitr,sans-serif;font-weight:500;font-size:18px;display:block;line-height:1.1}.logo small{opacity:.8;font-size:13px}
-#who{margin-left:auto;font-size:14px;text-align:right;line-height:1.2}
+#who{margin-left:auto;font-size:14px;text-align:right;line-height:1.2;max-width:46%}#who small{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 #demo{background:#fde68a;color:#78350f;text-align:center;font-size:14px;padding:6px 12px}
 /* hero */
 .hero{background:linear-gradient(160deg,var(--brand) 0%,#0a3f4c 100%);color:#fff;border-radius:var(--r);padding:24px;position:relative;overflow:hidden}
