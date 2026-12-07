@@ -1,0 +1,538 @@
+/* TGeo ภูมิศาสตร์กายภาพ — หน้าเว็บนักเรียน/ครู (GitHub Pages) */
+(function () {
+'use strict';
+var CFG = null, TOKEN = null, ME = null, PROG = {}, UNITS = {}, VIEW = {}, ADM = null;
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var main = function () { return $('#main'); };
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function render(h) { main().innerHTML = h; window.scrollTo(0, 0); hydrate(); }
+function toast(t, ms) { var d = $('#toast'); d.textContent = t; d.classList.remove('hide'); clearTimeout(d._t); d._t = setTimeout(function () { d.classList.add('hide'); }, ms || 2600); }
+function loading(on) { $('#load').classList.toggle('hide', !on); }
+function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function cheer() { var d = document.createElement('div'); d.className = 'cheer'; d.textContent = ['🎉', '⭐', '👍', '🌋', '💎'][Math.floor(Math.random() * 5)]; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 900); }
+function fileOf(code) { return 'content/' + String(code).replace('.', '-') + '.json'; }
+
+/* ---------------- API ---------------- */
+function call(action, payload, quiet) {
+  payload = payload || {};
+  if (TOKEN && !payload.token) payload.token = TOKEN;
+  if (!quiet) loading(true);
+  return window.TGEO_API(action, payload).then(function (r) {
+    loading(false);
+    if (r.ok) return r.data;
+    if (r.error === 'SESSION_EXPIRED') { sessionExpired(); throw r.error; }
+    toast('⚠️ ' + r.error, 4500); throw r.error;
+  }, function (e) { loading(false); toast('⚠️ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', 4500); throw e; });
+}
+function sessionExpired() { TOKEN = null; ME = null; store('tgeo_token', null); toast('หมดเวลาใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง', 4000); showLogin(); }
+
+/* ---------------- boot ---------------- */
+function boot() {
+  if (window.TGEO_DEMO) $('#demo').classList.remove('hide');
+  var h = location.hash;
+  call('config', {}, true).then(function (c) {
+    CFG = c; $('#schoolFoot').textContent = c.schoolName;
+    if (/^#verify=/.test(h)) return verifyView(decodeURIComponent(h.slice(8)));
+    var t = load('tgeo_token');
+    if (!t) return showLogin();
+    TOKEN = t;
+    call('resume', {}, true).then(afterAuth).catch(function () {});
+  }).catch(function () { render('<div class="card"><h2>เชื่อมต่อระบบไม่ได้</h2><p class="muted">ตรวจสอบลิงก์ API ใน js/config.js หรือการ Deploy ของ Apps Script</p></div>'); });
+}
+function afterAuth(r) {
+  TOKEN = r.token; ME = r.student; PROG = r.progress || {}; store('tgeo_token', TOKEN);
+  $('#who').innerHTML = esc(ME.prefix + ME.first) + '<br><small>' + esc(ME.room) + '</small> <button class="btn-ghost btn-sm" id="bOut">ออก</button>';
+  $('#bOut').onclick = logout;
+  goHome();
+}
+function logout() { call('logout', {}, true).finally(function () { TOKEN = null; ME = null; store('tgeo_token', null); $('#who').innerHTML = ''; showLogin(); }); }
+
+/* ---------------- login ---------------- */
+var STRATA = '<svg class="strata" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C80 20 160 55 240 35 S360 25 400 38 V120 H0Z" fill="#c2410c"/><path d="M0 62 C90 48 170 78 260 60 S360 52 400 64 V120 H0Z" fill="#ea8a3a"/><path d="M0 84 C100 74 190 96 280 84 S370 78 400 86 V120 H0Z" fill="#f2c27b"/><path d="M0 102 C120 96 220 110 300 102 S380 98 400 104 V120 H0Z" fill="#7c2d12"/></svg>';
+function showLogin(tab) {
+  var rooms = CFG.classes.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('');
+  render('<div class="hero" style="padding-bottom:120px">' + STRATA + '<div class="mitr" style="opacity:.85">บทเรียนออนไลน์ • โครงการ สอวน. ภูมิศาสตร์</div><h1>ภูมิศาสตร์กายภาพ</h1><p>เรียนตามตำรา สอวน. ทีละหน่วย ด้วยภาพจริงจากตำรา กิจกรรมแตะ–ลาก–เลื่อน เกม และข้อสอบจริง TGeo พร้อมเฉลยละเอียด</p></div>' +
+    '<div class="card" style="margin-top:-60px;position:relative"><div class="row" style="margin-bottom:6px"><button class="btn-ghost ' + (tab === 'reg' ? '' : 'on') + '" id="tL">เข้าสู่ระบบ</button><button class="btn-ghost ' + (tab === 'reg' ? 'on' : '') + '" id="tR">ลงทะเบียนใหม่</button></div>' +
+    '<div id="fL" class="' + (tab === 'reg' ? 'hide' : '') + '"><label>เลขประจำตัวนักเรียน</label><input id="lId" inputmode="numeric" autocomplete="username"><label>รหัสผ่าน</label><input id="lPw" type="password" autocomplete="current-password"><div id="lErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn" style="width:100%;margin-top:12px" id="bLogin">เข้าสู่ระบบ</button><p class="small muted">ลืมรหัสผ่าน แจ้งครูเพื่อรีเซ็ต</p></div>' +
+    '<div id="fR" class="' + (tab === 'reg' ? '' : 'hide') + '">' + (CFG.openRegister ? '<div class="row"><div style="width:120px"><label>คำนำหน้า</label><select id="rPre"><option>นาย</option><option>นางสาว</option><option>เด็กชาย</option><option>เด็กหญิง</option></select></div><div class="grow"><label>ชื่อ</label><input id="rFn"></div><div class="grow"><label>นามสกุล</label><input id="rLn"></div></div>' +
+      '<div class="row"><div class="grow"><label>เลขประจำตัว</label><input id="rId" inputmode="numeric"></div><div style="width:130px"><label>ห้อง</label><select id="rRoom">' + rooms + '</select></div><div style="width:90px"><label>เลขที่</label><input id="rNo" type="number" min="1" max="70"></div></div>' +
+      '<label>ตั้งรหัสผ่าน (อย่างน้อย 4 ตัว)</label><input id="rPw" type="password" autocomplete="new-password"><div id="rErr" class="small" style="color:var(--bad);margin-top:6px"></div><button class="btn-earth" style="width:100%;margin-top:12px" id="bReg">ลงทะเบียน</button>' : '<p class="muted">ขณะนี้ปิดการลงทะเบียน กรุณาติดต่อครู</p>') + '</div></div>');
+  $('#tL').onclick = function () { showLogin(); }; $('#tR').onclick = function () { showLogin('reg'); };
+  $('#bLogin').onclick = function () { call('login', { studentId: $('#lId').value, password: $('#lPw').value }).then(afterAuth).catch(function (e) { $('#lErr').textContent = e; }); };
+  $('#lPw').onkeydown = function (e) { if (e.key === 'Enter') $('#bLogin').click(); };
+  if ($('#bReg')) $('#bReg').onclick = function () {
+    call('register', { prefix: $('#rPre').value, firstName: $('#rFn').value, lastName: $('#rLn').value, studentId: $('#rId').value, room: $('#rRoom').value, number: $('#rNo').value, password: $('#rPw').value }).then(afterAuth).catch(function (e) { $('#rErr').textContent = e; });
+  };
+}
+
+/* ---------------- content ---------------- */
+function getUnit(code) {
+  if (UNITS[code]) return Promise.resolve(UNITS[code]);
+  loading(true);
+  return fetch(fileOf(code) + '?v=' + (window.TGEO_VERSION || '1')).then(function (r) { if (!r.ok) throw new Error('ไม่พบไฟล์เนื้อหา'); return r.json(); })
+    .then(function (u) { loading(false); UNITS[code] = u; return u; }, function (e) { loading(false); toast('⚠️ โหลดเนื้อหาไม่ได้: ' + e.message); throw e; });
+}
+function stepsOf(u) { var s = ['pre']; u.lessons.forEach(function (l, i) { s.push('L' + (i + 1) + 'C', 'L' + (i + 1) + 'G', 'L' + (i + 1) + 'E'); }); s.push('post'); return s; }
+function up(code) { PROG.units = PROG.units || {}; return PROG.units[code] || { steps: {} }; }
+function passed(code, st) {
+  var p = up(code), s = p.steps || {};
+  if (st === 'pre') return !!p.pre;
+  if (st === 'post') return !!(p.post && p.post.best >= CFG.passPercent);
+  var r = s[st]; if (!r) return false;
+  if (st.slice(-1) === 'C') return !!r.done;
+  if (st.slice(-1) === 'G') return r.best >= CFG.gamePass;
+  return r.best >= CFG.passPercent;
+}
+function unitView(u) {
+  var gate = true;
+  return stepsOf(u).map(function (st) { var d = passed(u.code, st); var state = d ? 'done' : (gate || !CFG.lockOrder ? 'open' : 'lock'); if (!d) gate = false; return { id: st, state: state }; });
+}
+function unitDone(code) { return passed(code, 'post'); }
+function openUnits() { return CFG.outline.filter(function (o) { return o.status === 'เปิด'; }); }
+function unitLocked(code) {
+  if (!CFG.lockOrder) return false;
+  var list = openUnits(), i = list.map(function (o) { return o.code; }).indexOf(code);
+  for (var k = 0; k < i; k++) if (!unitDone(list[k].code)) return true;
+  return false;
+}
+
+/* ---------------- gamification ---------------- */
+var BADGES = [['first', '🌱', 'ก้าวแรก', 'ทำแบบทดสอบก่อนเรียนครั้งแรก'], ['reader', '📚', 'หนอนตำรา', 'อ่านเนื้อหาครบ 5 บทเรียน'], ['gamer', '🎮', 'เซียนเกม', 'ได้ 100% ในเกม 3 ด่าน'],
+  ['rock', '💎', 'นักธรณีน้อย', 'ทายหินจากภาพจริงได้ 100%'], ['exam', '🎯', 'ล่าข้อสอบจริง', 'ทำบทข้อสอบจริงครบ 1 หน่วย'], ['streak3', '🔥', 'ขยันต่อเนื่อง', 'เข้าเรียน 3 วันติดกัน'],
+  ['perfect', '💯', 'เพอร์เฟกต์', 'สอบหลังเรียนได้เต็ม'], ['jump', '🚀', 'ก้าวกระโดด', 'หลังเรียนสูงกว่าก่อนเรียน 40% ขึ้นไป'], ['unit', '🏅', 'ผ่านหน่วยแรก', 'ได้เกียรติบัตรหน่วยแรก'],
+  ['chapter', '🌍', 'จบหนึ่งบท', 'ผ่านทุกหน่วยในบทใดบทหนึ่ง']];
+function streak(days) { days = (days || []).slice().sort(); var best = 0, cur = 0, prev = null; days.forEach(function (d) { var t = new Date(d + 'T00:00:00').getTime(); cur = prev !== null && t - prev === 86400000 ? cur + 1 : 1; best = Math.max(best, cur); prev = t; }); return best; }
+function game() {
+  var pts = 0, reads = 0, perfectG = 0, rock = false, exam = false, perfect = false, jump = false, units = 0, units_ = PROG.units || {};
+  Object.keys(units_).forEach(function (k) {
+    var p = units_[k], s = p.steps || {};
+    if (p.pre) pts += 5;
+    Object.keys(s).forEach(function (st) { var r = s[st], t = st.slice(-1);
+      if (t === 'C' && r.done) { pts += 10; reads++; }
+      if (t === 'G') { pts += Math.round((r.best || 0) / 10); if (r.best >= 100) perfectG++; if (r.rock && r.best >= 100) rock = true; }
+      if (t === 'E') pts += Math.round((r.best || 0) / 5); });
+    if (p.examDone) exam = true;
+    if (p.post) { pts += Math.round((p.post.best || 0) / 2); if (p.post.best >= CFG.passPercent) { units++; pts += 20; } if (p.post.best >= 100) perfect = true; if (p.pre && p.post.best - p.pre.p >= 40) jump = true; }
+  });
+  var chapter = false, byCh = {};
+  CFG.outline.forEach(function (o) { (byCh[o.chapter] = byCh[o.chapter] || []).push(o); });
+  Object.keys(byCh).forEach(function (c) { if (byCh[c].every(function (o) { return o.status === 'เปิด' && unitDone(o.code); })) chapter = true; });
+  var got = { first: Object.keys(units_).some(function (k) { return units_[k].pre; }), reader: reads >= 5, gamer: perfectG >= 3, rock: rock, exam: exam, streak3: streak(PROG.days) >= 3, perfect: perfect, jump: jump, unit: units >= 1, chapter: chapter };
+  var level = Math.floor(pts / 100) + 1;
+  return { points: pts, level: level, next: level * 100, badges: BADGES.filter(function (b) { return got[b[0]]; }).map(function (b) { return b[0]; }), got: got, streak: streak(PROG.days) };
+}
+
+/* ---------------- home ---------------- */
+function goHome() {
+  if (!ME) return showLogin();
+  var g = game(), list = openUnits(), done = list.filter(function (o) { return unitDone(o.code); }).length;
+  var allSteps = 0, doneSteps = 0;
+  Object.keys(UNITS).forEach(function (c) { unitView(UNITS[c]).forEach(function (s) { allSteps++; if (s.state === 'done') doneSteps++; }); });
+  var pct = list.length ? Math.round(done * 100 / list.length) : 0;
+  var next = list.filter(function (o) { return !unitDone(o.code) && !unitLocked(o.code); })[0];
+  var byCh = {}; CFG.outline.forEach(function (o) { (byCh[o.chapter] = byCh[o.chapter] || { title: o.chapterTitle, units: [] }).units.push(o); });
+  var chapters = Object.keys(byCh).sort().map(function (c) {
+    return '<div class="chap"><span class="n">' + c + '</span><h2 style="margin:0">' + esc(byCh[c].title) + '</h2></div><div class="units">' + byCh[c].units.map(function (o) {
+      var open = o.status === 'เปิด', lock = open && unitLocked(o.code), d = open && unitDone(o.code), p = up(o.code);
+      var st = !open ? '<span class="pill soon">กำลังจัดทำ</span>' : lock ? '<span class="pill soon">🔒 ผ่านหน่วยก่อนหน้าก่อน</span>' : d ? '<span class="pill done">ผ่านแล้ว ' + p.post.best + '% 🏅</span>' : p.pre ? '<span class="pill">กำลังเรียน</span>' : '<span class="pill">เริ่มเรียนได้</span>';
+      return '<button class="unit ' + (open && !lock ? 'open' : 'soon') + '" ' + (open && !lock ? 'data-unit="' + esc(o.code) + '"' : 'disabled') + '><div class="code">หน่วย ' + esc(o.code) + ' • ตำรา น. ' + esc(o.pages) + '</div><div class="t">' + esc(o.title) + '</div>' + st + '</button>';
+    }).join('') + '</div>';
+  }).join('');
+  render('<div class="card"><div class="row" style="gap:18px"><div class="ring" style="--p:' + pct + '"><b>' + pct + '%</b></div><div class="grow"><h2>สวัสดี ' + esc(ME.first) + ' 👋</h2><div class="muted">ผ่านแล้ว ' + done + ' / ' + list.length + ' หน่วยที่เปิด</div>' +
+    (next ? '<button class="btn" style="margin-top:8px" data-unit="' + esc(next.code) + '">▶ เรียนต่อ หน่วย ' + esc(next.code) + '</button>' : '') + '</div></div></div>' +
+    '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:70px;height:70px"><b style="width:54px;height:54px;font-size:16px">Lv.' + g.level + '</b></div><div class="grow"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b> <span class="pill">🔥 ต่อเนื่องสูงสุด ' + g.streak + ' วัน</span><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
+    '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '" title="' + esc(b[3]) + '"><span>' + b[1] + '</span>' + esc(b[2]) + '</div>'; }).join('') + '</div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
+    '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
+  $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
+  $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
+}
+
+/* ---------------- unit map ---------------- */
+var ICON = { pre: '📝', C: '📖', G: '🎮', E: '✍️', post: '🏁' };
+function openUnit(code) {
+  getUnit(code).then(function (u) {
+    var v = unitView(u), p = up(code), byId = {}; v.forEach(function (s) { byId[s.id] = s; });
+    var row = function (st, title, sub) {
+      var s = byId[st], kind = st === 'pre' || st === 'post' ? st : st.slice(-1), rec = st === 'post' ? p.post : (p.steps || {})[st];
+      var info = st === 'pre' && p.pre ? 'ได้ ' + p.pre.s + '/' + p.pre.f : rec && rec.best !== undefined ? 'ดีที่สุด ' + rec.best + '% • ' + rec.n + ' ครั้ง' : '';
+      return '<div class="st ' + s.state + '"><div class="ic">' + (s.state === 'done' ? '✅' : s.state === 'lock' ? '🔒' : ICON[kind]) + '</div><div class="grow"><b>' + esc(title) + '</b><small>' + esc(sub) + (info ? ' • ' + info : '') + '</small></div>' +
+        (s.state === 'lock' ? '' : '<button class="btn btn-sm" data-st="' + st + '">' + (s.state === 'done' ? (st === 'pre' ? 'ดูผล' : 'ทบทวน') : 'เริ่ม') + '</button>') + '</div>';
+    };
+    var h = row('pre', 'แบบทดสอบก่อนเรียน', 'สุ่ม ' + Math.min(CFG.testCount, u.test.length) + ' ข้อจากคลัง ' + u.test.length + ' ข้อ • ทำได้ครั้งเดียว');
+    u.lessons.forEach(function (l, i) {
+      var n = i + 1;
+      h += '<div class="lessonhead">บทเรียน ' + u.code + '.' + n + ' ' + esc(l.title) + '</div>' + row('L' + n + 'C', 'เนื้อหา', l.pages.length + ' หน้า') + row('L' + n + 'G', 'เกม: ' + l.game.title, 'ผ่าน ' + CFG.gamePass + '%') + row('L' + n + 'E', 'แบบฝึกหัด', l.exercise.length + ' ข้อ • ผ่าน ' + CFG.passPercent + '%');
+    });
+    h += '<div class="lessonhead">ปิดหน่วย</div>' + row('post', 'แบบทดสอบหลังเรียน', 'สุ่ม ' + Math.min(CFG.testCount, u.test.length) + ' ข้อ • ผ่าน ' + CFG.passPercent + '% รับเกียรติบัตร สอบซ้ำได้');
+    var task = u.task ? '<div class="st"><div class="ic">📎</div><div class="grow"><b>ใบงาน: ' + esc(u.task.title) + '</b><small>ส่งได้ตลอด ไม่บังคับต่อการปลดล็อก</small></div><button class="btn-ghost btn-sm" id="bTask">เปิด</button></div>' : '';
+    var cert = p.cert ? '<div class="st done"><div class="ic">🏅</div><div class="grow"><b>เกียรติบัตรหน่วย ' + esc(code) + '</b><small>' + esc(p.cert) + '</small></div><button class="btn-earth btn-sm" id="bCert">ดู/พิมพ์</button></div>' : '';
+    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="hero" style="margin-top:10px;background:linear-gradient(160deg,' + (u.color || '#0e5a6b') + ',#0a3f4c)"><div class="mitr" style="opacity:.85">หน่วย ' + esc(u.code) + ' • ตำราภูมิศาสตร์กายภาพ สอวน. หน้า ' + esc(u.pages) + '</div><h1 style="font-size:28px">' + esc(u.icon || '') + ' ' + esc(u.title) + '</h1><p style="margin:0">🎯 ' + esc(u.goal) + '</p></div>' +
+      '<div class="card" style="margin-top:14px"><div class="steps">' + h + task + cert + '</div></div>');
+    $('#bBack').onclick = goHome;
+    $$('[data-st]').forEach(function (b) { b.onclick = function () { goStep(u, b.dataset.st); }; });
+    if ($('#bTask')) $('#bTask').onclick = function () { taskView(u); };
+    if ($('#bCert')) $('#bCert').onclick = function () { certView(p.cert); };
+  });
+}
+function goStep(u, st) {
+  if (st === 'pre' && up(u.code).pre) { toast('ทำแบบทดสอบก่อนเรียนแล้ว ได้ ' + up(u.code).pre.s + '/' + up(u.code).pre.f); return; }
+  if (st === 'pre' || st === 'post' || st.slice(-1) === 'E') return quizView(u, st);
+  var li = parseInt(st.slice(1), 10) - 1;
+  if (st.slice(-1) === 'C') return lessonView(u, li);
+  return gameView(u, li);
+}
+
+/* ---------------- lesson ---------------- */
+var LES = null;
+function lessonView(u, li) {
+  var L = u.lessons[li];
+  LES = { u: u, li: li, L: L, p: 0, ans: {}, done: passed(u.code, 'L' + (li + 1) + 'C') };
+  drawPage();
+}
+function pageReady() { var pg = LES.L.pages[LES.p]; return LES.done || (pg.w || []).every(function (w, i) { return w.t !== 'check' || LES.ans[LES.p + '_' + i] !== undefined; }); }
+function drawPage() {
+  var L = LES.L, p = LES.p, pg = L.pages[p], n = L.pages.length;
+  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">📖 ' + esc(LES.u.code) + '.' + (LES.li + 1) + ' ' + esc(L.title) + ' • หน้า ' + (p + 1) + '/' + n + '</div>' +
+    '<div class="pgbar">' + L.pages.map(function (_, i) { return '<i class="' + (i < p ? 'on' : i === p ? 'cur' : '') + '"></i>'; }).join('') + '</div>' +
+    '<h2>' + esc(pg.t) + '</h2><div class="content">' + (pg.html || '') + '</div>' + (pg.w || []).map(function (w, i) { return '<div id="w' + i + '">' + W(w, p, i) + '</div>'; }).join('') +
+    '<div class="navbar"><button class="btn-ghost" id="bPrev" ' + (p ? '' : 'disabled') + '>◀ ก่อนหน้า</button><span class="small muted" id="nmsg"></span><button class="btn" id="bNext">' + (p === n - 1 ? 'จบเนื้อหา → เล่นเกม' : 'ถัดไป ▶') + '</button></div></div>');
+  $('#bBack').onclick = function () { openUnit(LES.u.code); };
+  $('#bPrev').onclick = function () { LES.p--; drawPage(); };
+  $('#bNext').onclick = nextPage;
+  refreshNav();
+}
+function refreshNav() { var ok = pageReady(); $('#bNext').disabled = !ok; $('#nmsg').textContent = ok ? '' : '🤔 ตอบคำถามในหน้านี้ก่อน'; }
+function nextPage() {
+  if (LES.p < LES.L.pages.length - 1) { LES.p++; return drawPage(); }
+  var st = 'L' + (LES.li + 1) + 'C', u = LES.u, li = LES.li;
+  var go = function () { gameView(u, li); };
+  if (LES.done) return go();
+  var p = up(u.code); p.steps = p.steps || {}; p.steps[st] = { done: 1 }; PROG.units = PROG.units || {}; PROG.units[u.code] = p;
+  var ex = !!LES.L.exam; if (ex) p.examDone = true;
+  call('step', { unit: u.code, step: st, title: LES.L.title, exam: ex, game: game() }).then(function (r) { PROG = r.progress; go(); });
+}
+
+/* ---------------- widgets ---------------- */
+function figHTML(u, id, opt) {
+  var f = (u.figures || {})[id]; if (!f) return '';
+  return '<figure><div class="fig" ' + (opt && opt.inner ? '' : '') + '><img src="' + esc(f.src) + '" alt="' + esc(f.caption) + '" loading="lazy">' + (opt && opt.inner || '') + '<button class="zoombtn" data-zoom="' + esc(f.src) + '">🔍 ขยาย</button></div>' +
+    '<figcaption><b>' + esc(f.caption) + '</b>' + (f.credit ? ' • ที่มา: ' + esc(f.credit) : '') + '</figcaption></figure>';
+}
+function W(w, p, i) {
+  var u = LES ? LES.u : null, L = 'กขคง', k = p + '_' + i;
+  switch (w.t) {
+    case 'fig': return figHTML(u, w.id);
+    case 'check':
+      if (w.abcd) L = 'ABCD';
+      var ch = LES.ans[k];
+      return '<div class="w ' + (w.tag ? 'exam' : '') + '"><span class="wtag">' + esc(w.tag || '🤔 เช็กความเข้าใจ') + '</span>' + (w.fig ? figHTML(u, w.fig) : '') + '<div class="q">' + esc(w.q) + '</div>' +
+        w.c.map(function (c, ci) { var cls = ch === undefined ? '' : ci === w.a ? 'right' : ci === ch ? 'wrong' : 'dim';
+          return '<button class="opt ' + cls + '" ' + (ch !== undefined ? 'disabled' : '') + ' data-ans="' + p + ',' + i + ',' + ci + '"><b>' + L[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') +
+        (ch !== undefined ? '<div class="fb ' + (ch === w.a ? 'ok' : 'bad') + '">' + (ch === w.a ? '✔ ถูกต้อง! ' : '✘ ยังไม่ถูก คำตอบคือ ' + L[w.a] + ' “' + esc(w.c[w.a]) + '” — ') + esc(w.e || '').replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
+    case 'hotspot':
+      var f = u.figures[w.fig];
+      return '<div class="w" data-w="hotspot" data-k="' + k + '"><span class="wtag">👆 ' + esc(w.title || 'แตะจุดบนภาพ') + '</span>' +
+        figHTML(u, w.fig, { inner: w.pts.map(function (pt, j) { return '<button class="hs" style="left:' + pt[0] + '%;top:' + pt[1] + '%" data-j="' + j + '" aria-label="' + esc(pt[2]) + '">' + (j + 1) + '</button>'; }).join('') }) +
+        '<div class="hsinfo"><span class="muted">แตะจุดตัวเลขบนภาพ (ดูแล้ว <b class="cnt">0</b>/' + w.pts.length + ')</span></div></div>';
+    case 'label':
+      return '<div class="w" data-w="label" data-k="' + k + '"><span class="wtag">🏷️ ' + esc(w.title || 'ติดป้ายชื่อให้ถูกตำแหน่ง') + '</span><div class="small muted">แตะป้ายด้านล่าง แล้วแตะช่องบนภาพที่ต้องการวาง (คอมพิวเตอร์ลากวางได้)</div>' +
+        figHTML(u, w.fig, { inner: w.zones.map(function (z, j) { return '<button class="zone" data-j="' + j + '" style="left:' + z[0] + '%;top:' + z[1] + '%;width:' + z[2] + '%;height:' + z[3] + '%">?</button>'; }).join('') }) +
+        '<div class="chips">' + shuffle(w.zones.map(function (z) { return z[4]; }).concat(w.extra || [])).map(function (t) { return '<button class="chip" draggable="true" data-t="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+        '<div class="row"><button class="btn btn-sm" data-act="check">ตรวจคำตอบ</button><button class="btn-ghost btn-sm" data-act="reset">เริ่มใหม่</button><button class="btn-ghost btn-sm" data-act="show">ดูเฉลย</button></div><div class="fb hide"></div></div>';
+    case 'compare':
+      var a = u.figures[w.a], b = u.figures[w.b];
+      return '<div class="w" data-w="compare"><span class="wtag">↔️ ' + esc(w.title || 'เลื่อนเทียบภาพ') + '</span><div class="fig cmp"><img src="' + esc(b.src) + '" alt="' + esc(b.caption) + '"><div class="top" style="width:50%"><img src="' + esc(a.src) + '" alt="' + esc(a.caption) + '"></div></div>' +
+        '<div class="cmplab"><span>◀ ' + esc(w.la) + '</span><span>' + esc(w.lb) + ' ▶</span></div><input type="range" min="0" max="100" value="50" aria-label="เลื่อนเทียบภาพ"><figcaption>ที่มา: ' + esc(a.credit || '') + '</figcaption>' + (w.note ? '<div class="note">' + w.note + '</div>' : '') + '</div>';
+    case 'frames':
+      return '<div class="w frames" data-w="frames"><span class="wtag">🕰️ ' + esc(w.title || 'เลื่อนดูตามเวลา') + '</span>' + figHTML(u, w.items[0][0]) +
+        '<input type="range" min="0" max="' + (w.items.length - 1) + '" value="0" step="1" aria-label="เลื่อนเวลา"><div class="row" style="justify-content:space-between">' + w.items.map(function (it, j) { return '<button class="btn-ghost btn-sm" data-j="' + j + '">' + esc(it[1]) + '</button>'; }).join('') + '</div><div class="tld"></div></div>';
+    case 'order':
+      return '<div class="w" data-w="order" data-k="' + k + '"><span class="wtag">🔢 ' + esc(w.title || 'เรียงลำดับให้ถูกต้อง') + '</span><div class="ord"></div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-act="check">ตรวจลำดับ</button><button class="btn-ghost btn-sm" data-act="show">ดูเฉลย</button></div><div class="fb hide"></div></div>';
+    case 'flip': return '<div class="w"><span class="wtag">🃏 ' + esc(w.title || 'การ์ดพลิก') + '</span><div class="flips">' + w.items.map(function (it) { return '<div class="flip" tabindex="0"><div class="in"><div class="a">' + esc(it[0]) + '<small>แตะเพื่อพลิก ↻</small></div><div class="b">' + esc(it[1]) + '</div></div></div>'; }).join('') + '</div></div>';
+    case 'tabs': return '<div class="w" data-w="tabs"><span class="wtag">📑 แตะแท็บ</span><div class="wtabs">' + w.items.map(function (it, j) { return '<button class="btn-ghost btn-sm ' + (j ? '' : 'on') + '" data-j="' + j + '">' + esc(it[0]) + '</button>'; }).join('') + '</div>' + w.items.map(function (it, j) { return '<div class="content tp ' + (j ? 'hide' : '') + '">' + it[1] + '</div>'; }).join('') + '</div>';
+    case 'timeline': return '<div class="w" data-w="timeline"><span class="wtag">🕰️ ' + esc(w.title || 'ไทม์ไลน์') + '</span><div class="tl">' + w.items.map(function (it, j) { return '<button data-j="' + j + '"><b>' + esc(it[0]) + '</b><small>' + esc(it[1]) + '</small></button>'; }).join('') + '</div><div class="tld">👆 แตะแต่ละช่วงเวลา</div></div>';
+    case 'tap': return '<div class="w"><span class="wtag">👆 ' + esc(w.title || 'แตะเพื่อดูรายละเอียด') + '</span><div class="taps">' + w.items.map(function (it) { return '<div class="tap" tabindex="0"><b>' + esc(it[0]) + ' ' + esc(it[1]) + '</b><div class="d">' + esc(it[2]) + '</div></div>'; }).join('') + '</div></div>';
+    case 'gallery': return '<div class="w"><span class="wtag">🪨 ' + esc(w.title || 'ภาพจริง') + '</span><div class="taps">' + w.items.map(function (it) { var f = u.figures[it[0]]; return '<div class="tap" tabindex="0" style="padding:8px"><img src="' + esc(f.src) + '" alt="' + esc(it[1]) + '" loading="lazy" style="width:100%;border-radius:10px"><b>' + esc(it[1]) + '</b><div class="d">' + esc(it[2]) + '</div></div>'; }).join('') + '</div><figcaption>' + esc(w.credit || '') + ' • แตะภาพเพื่อดูลักษณะเด่น</figcaption></div>';
+    case 'sim': return '<div class="w" data-w="sim" data-sim="' + w.id + '"></div>';
+    default: return '';
+  }
+}
+function hydrate() {
+  $$('[data-zoom]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); zoom(b.dataset.zoom); }; });
+  $$('[data-ans]').forEach(function (b) { b.onclick = function () { var a = b.dataset.ans.split(',').map(Number); answer(a[0], a[1], a[2]); }; });
+  $$('.flip,.tap').forEach(function (el) { el.onclick = function () { el.classList.toggle('on'); }; el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.classList.toggle('on'); } }; });
+  $$('[data-w]').forEach(function (el) {
+    var t = el.dataset.w, wi = el.parentNode && el.parentNode.id ? Number(el.parentNode.id.slice(1)) : -1, w = LES && LES.L.pages[LES.p] && LES.L.pages[LES.p].w ? LES.L.pages[LES.p].w[wi] : null;
+    if (t === 'tabs') $$('.wtabs button', el).forEach(function (b) { b.onclick = function () { $$('.wtabs button', el).forEach(function (x) { x.classList.toggle('on', x === b); }); $$('.tp', el).forEach(function (x, j) { x.classList.toggle('hide', j !== Number(b.dataset.j)); }); }; });
+    if (!w) return;
+    if (t === 'timeline') $$('.tl button', el).forEach(function (b) { b.onclick = function () { $$('.tl button', el).forEach(function (x) { x.classList.toggle('on', x === b); }); var it = w.items[b.dataset.j]; $('.tld', el).innerHTML = '<b class="mitr">' + esc(it[0]) + ' • ' + esc(it[1]) + '</b><br>' + esc(it[2]); }; });
+    if (t === 'hotspot') { var seen = {}; $$('.hs', el).forEach(function (b) { b.onclick = function () { var j = Number(b.dataset.j), pt = w.pts[j]; seen[j] = 1; $$('.hs', el).forEach(function (x) { x.classList.remove('cur'); }); b.classList.add('seen', 'cur');
+      $('.hsinfo', el).innerHTML = '<b class="mitr">' + (j + 1) + '. ' + esc(pt[2]) + '</b><br>' + esc(pt[3]) + '<div class="small muted" style="margin-top:4px">ดูแล้ว ' + Object.keys(seen).length + '/' + w.pts.length + '</div>'; }; }); }
+    if (t === 'label') labelWidget(el, w);
+    if (t === 'compare') { var r = $('input', el), top = $('.top', el), im = $('.top img', el), base = $('.cmp > img', el);
+      var size = function () { im.style.width = base.clientWidth + 'px'; im.style.height = base.clientHeight + 'px'; im.style.objectFit = 'contain'; }; base.onload = size; size(); window.addEventListener('resize', size);
+      r.oninput = function () { top.style.width = r.value + '%'; }; }
+    if (t === 'frames') { var img = $('img', el), cap = $('figcaption', el), zb = $('[data-zoom]', el), rr = $('input', el);
+      var show = function (j) { var it = w.items[j], f = LES.u.figures[it[0]]; img.style.opacity = .2; setTimeout(function () { img.src = f.src; img.style.opacity = 1; }, 120); zb.dataset.zoom = f.src; cap.innerHTML = '<b>' + esc(f.caption) + '</b> • ที่มา: ' + esc(f.credit || ''); rr.value = j;
+        $$('.row button', el).forEach(function (b) { b.classList.toggle('on', Number(b.dataset.j) === j); }); $('.tld', el).innerHTML = '<b class="mitr">' + esc(it[1]) + '</b><br>' + esc(it[2]); };
+      rr.oninput = function () { show(Number(rr.value)); }; $$('.row button', el).forEach(function (b) { b.onclick = function () { show(Number(b.dataset.j)); }; }); show(0); }
+    if (t === 'order') orderWidget(el, w);
+    if (t === 'sim' && SIMS[el.dataset.sim]) SIMS[el.dataset.sim](el);
+  });
+}
+function answer(p, i, ci) {
+  var k = p + '_' + i; if (LES.ans[k] !== undefined) return; LES.ans[k] = ci;
+  var w = LES.L.pages[p].w[i]; $('#w' + i).innerHTML = W(w, p, i); hydrate();
+  if (ci === w.a) cheer(); refreshNav();
+}
+function labelWidget(el, w) {
+  var placed = {}, sel = null;
+  var zones = $$('.zone', el), chips = $$('.chip', el), fb = $('.fb', el);
+  var paint = function () { zones.forEach(function (z, j) { z.textContent = placed[j] || '?'; z.classList.toggle('filled', !!placed[j]); z.classList.remove('ok', 'no'); });
+    var used = {}; Object.keys(placed).forEach(function (j) { used[placed[j]] = (used[placed[j]] || 0) + 1; }); chips.forEach(function (c) { c.classList.toggle('used', !!used[c.dataset.t]); c.classList.toggle('sel', c === sel); }); };
+  var put = function (j, t) { Object.keys(placed).forEach(function (x) { if (placed[x] === t) delete placed[x]; }); placed[j] = t; sel = null; paint(); };
+  chips.forEach(function (c) { c.onclick = function () { sel = sel === c ? null : c; paint(); }; c.ondragstart = function (e) { e.dataTransfer.setData('text/plain', c.dataset.t); }; });
+  zones.forEach(function (z, j) { z.onclick = function () { if (sel) put(j, sel.dataset.t); else if (placed[j]) { delete placed[j]; paint(); } };
+    z.ondragover = function (e) { e.preventDefault(); }; z.ondrop = function (e) { e.preventDefault(); put(j, e.dataTransfer.getData('text/plain')); }; });
+  $('[data-act=check]', el).onclick = function () { var ok = 0; zones.forEach(function (z, j) { var good = placed[j] === w.zones[j][4]; if (good) ok++; z.classList.add(good ? 'ok' : 'no'); });
+    fb.classList.remove('hide', 'ok', 'bad'); fb.classList.add(ok === zones.length ? 'ok' : 'bad'); fb.innerHTML = (ok === zones.length ? '🎉 ถูกทั้งหมด! ' : 'ถูก ' + ok + '/' + zones.length + ' ช่อง ลองแก้ช่องสีแดง ') + esc(w.e || ''); if (ok === zones.length) cheer(); };
+  $('[data-act=reset]', el).onclick = function () { placed = {}; sel = null; paint(); fb.classList.add('hide'); };
+  $('[data-act=show]', el).onclick = function () { w.zones.forEach(function (z, j) { placed[j] = z[4]; }); paint(); zones.forEach(function (z) { z.classList.add('ok'); }); fb.classList.remove('hide'); fb.className = 'fb ok'; fb.innerHTML = '📌 เฉลย: ' + esc(w.e || ''); };
+  paint();
+}
+function orderWidget(el, w) {
+  var cur = shuffle(w.items.map(function (_, j) { return j; }));
+  if (cur.join() === w.items.map(function (_, j) { return j; }).join()) cur.reverse();
+  var box = $('.ord', el), fb = $('.fb', el);
+  var draw = function (mark) { box.innerHTML = cur.map(function (j, pos) { return '<div class="it ' + (mark ? (j === pos ? 'ok' : 'no') : '') + '"><b class="mitr">' + (pos + 1) + '</b><span>' + esc(w.items[j]) + '</span><button data-m="' + pos + ',-1" aria-label="เลื่อนขึ้น" ' + (pos ? '' : 'disabled') + '>▲</button><button data-m="' + pos + ',1" aria-label="เลื่อนลง" ' + (pos < cur.length - 1 ? '' : 'disabled') + '>▼</button></div>'; }).join('');
+    $$('[data-m]', box).forEach(function (b) { b.onclick = function () { var m = b.dataset.m.split(',').map(Number), a = m[0], c = a + m[1]; var t = cur[a]; cur[a] = cur[c]; cur[c] = t; draw(); fb.classList.add('hide'); }; }); };
+  $('[data-act=check]', el).onclick = function () { var ok = cur.every(function (j, pos) { return j === pos; }); draw(true); fb.className = 'fb ' + (ok ? 'ok' : 'bad'); fb.innerHTML = ok ? '🎉 เรียงถูกต้อง! ' + esc(w.e || '') : 'ยังไม่ถูก ช่องสีแดงอยู่ผิดตำแหน่ง ลองอีกครั้ง'; if (ok) cheer(); };
+  $('[data-act=show]', el).onclick = function () { cur = w.items.map(function (_, j) { return j; }); draw(true); fb.className = 'fb ok'; fb.innerHTML = '📌 ' + esc(w.e || ''); };
+  draw();
+}
+function zoom(src) {
+  var lb = document.createElement('div'); lb.id = 'lb'; var s = 1;
+  lb.innerHTML = '<div class="sc"><img src="' + esc(src) + '" alt=""></div><div class="bar2"><button data-z="-1">－</button><button data-z="0">พอดีจอ</button><button data-z="1">＋</button><button data-z="x">✕ ปิด</button></div>';
+  document.body.appendChild(lb);
+  var img = $('img', lb), fit = function () { img.style.width = (window.innerWidth * s) + 'px'; };
+  img.onload = fit; fit();
+  $$('[data-z]', lb).forEach(function (b) { b.onclick = function () { var z = b.dataset.z; if (z === 'x') return lb.remove(); s = z === '0' ? 1 : Math.max(1, Math.min(4, s + Number(z) * 0.5)); fit(); }; });
+  var esc_ = function (e) { if (e.key === 'Escape') { lb.remove(); document.removeEventListener('keydown', esc_); } }; document.addEventListener('keydown', esc_);
+}
+
+/* ---------------- sims ---------------- */
+function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
+var SIMS = {
+  depth: function (el) {
+    var L = [[0, 70, 'เปลือกโลก (crust)', '#7c2d12', 'ของแข็ง • เปลือกทวีป 10–60 กม. (ไซอัล) / เปลือกสมุทร 6–10 กม. (ไซมา) • อยู่เหนือแนวโมโฮ'],
+      [70, 260, 'ฐานธรณีภาค (asthenosphere)', '#c2410c', 'เนื้อโลกส่วนบนที่หินหลอมบางส่วน อ่อนตัวแบบพลาสติก แผ่นธรณีภาคลอยอยู่บนชั้นนี้'],
+      [260, 2900, 'เนื้อโลก (mantle)', '#ea580c', 'ส่วนใหญ่เป็นของแข็ง Mg + Fe • ส่วนล่างเป็นออกไซด์และซิลิเกต'],
+      [2900, 5100, 'แก่นโลกชั้นนอก (outer core)', '#ca8a04', 'ของเหลว • โลหะผสมเหล็ก–นิกเกิล–โคบอลต์'],
+      [5100, 6378, 'แก่นโลกชั้นใน (inner core)', '#a16207', 'ของแข็งเพราะความดันสูงมาก • ร้อนราว 4,000°C']];
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ดำดิ่งสู่ใจกลางโลก</h3><label>⛏️ ความลึก <b id="dv"></b> กม.<input type="range" id="d" min="0" max="6378" step="10" value="30"></label><div class="depthbar"><i></i></div><div class="o"></div>';
+    var r = $('#d', el), f = function () { var d = Number(r.value); $('#dv', el).textContent = d.toLocaleString('th-TH'); $('.depthbar i', el).style.left = (d * 100 / 6378) + '%';
+      var x = L.filter(function (l) { return d >= l[0] && d <= l[1]; })[0] || L[4];
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('อยู่ในชั้น', x[2], x[3]) + stat('ช่วงความลึก', x[0].toLocaleString() + '–' + x[1].toLocaleString() + ' กม.') + stat('ลึกเป็นสัดส่วนของรัศมี', (d * 100 / 6378).toFixed(1) + '%', '#7c3aed') + '</div><div>' + x[4] + (d <= 100 ? '<br>💡 0–100 กม. ยังนับเป็น “ธรณีภาค” (เปลือกโลก + เนื้อโลกส่วนบนสุดที่แข็ง)' : '') + '</div>'; };
+    r.oninput = f; f();
+  },
+  plates: function (el) {
+    var R = { 'O-O|c': ['ร่องลึก + หมู่เกาะภูเขาไฟรูปโค้ง (island arc)', 'แผ่นสมุทรที่หนักกว่ามุดลง', 'มาเรียนา, อะลูเชียน', 'รุนแรง ทั้งตื้นและลึก'], 'O-C|c': ['ร่องลึกขนานชายฝั่ง + เทือกเขาภูเขาไฟบนทวีป', 'เปลือกสมุทร (หนักกว่า) มุดใต้ทวีป', 'แอนดีส (ชิลี–เปรู)', 'รุนแรง ทั้งตื้นและลึก'],
+      'C-C|c': ['เทือกเขาสูงมาก ไม่มีร่องลึก ภูเขาไฟน้อย', 'เปลือกทวีปเบาทั้งคู่ ไม่มีแผ่นใดมุดลึก', 'หิมาลัย (อินเดียชนยูเรเชีย)', 'รุนแรง ส่วนใหญ่ตื้นถึงปานกลาง'], 'O-O|d': ['สันกลางมหาสมุทร + พื้นทะเลใหม่', 'แมกมาดันขึ้น แผ่ขยายพื้นทะเล', 'สันกลางแอตแลนติก, ไอซ์แลนด์', 'ตื้น ไม่รุนแรงนัก'],
+      'C-C|d': ['หุบเขาทรุด (rift valley) → ทะเลแคบ', 'ทวีปถูกดึงแยก ลาวาบะซอลต์ปะทุ', 'แอฟริกาตะวันออก, ทะเลแดง', 'ตื้น ไม่รุนแรงนัก'], 'O-C|d': ['แทบไม่พบในธรรมชาติ', 'ขอบแยกตัวมักเกิดภายในแผ่นชนิดเดียวกัน', '—', '—'],
+      'O-O|t': ['รอยเลื่อนตัดสันสมุทรเป็นช่วง ๆ', 'เคลื่อนสวนกันแนวราบ', 'รอยเลื่อนตัดสันกลางแอตแลนติก', 'ตื้น อาจรุนแรง'], 'C-C|t': ['รอยเลื่อนแนวระนาบยาวบนทวีป', 'เคลื่อนสวนกันแนวราบ', 'ซานแอนเดรียส, สะกาย (เมียนมา)', 'ตื้น อาจรุนแรงมาก'], 'O-C|t': ['รอยเลื่อนแนวระนาบตามขอบทวีป', 'เคลื่อนสวนกันแนวราบ', 'ซานแอนเดรียส', 'ตื้น อาจรุนแรง'] };
+    var st = { p: 'O-C', m: 'c' };
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ห้องทดลองขอบแผ่นเปลือกโลก</h3><div class="small muted">ชนิดของแผ่นที่มาพบกัน</div><div class="wtabs" id="pp"><button class="btn-ghost btn-sm" data-v="O-O">🌊 สมุทร–สมุทร</button><button class="btn-ghost btn-sm" data-v="O-C">🌊 สมุทร–ทวีป ⛰️</button><button class="btn-ghost btn-sm" data-v="C-C">⛰️ ทวีป–ทวีป</button></div>' +
+      '<div class="small muted">ทิศการเคลื่อนที่</div><div class="wtabs" id="pm"><button class="btn-ghost btn-sm" data-v="c">➡️⬅️ เข้าหากัน</button><button class="btn-ghost btn-sm" data-v="d">⬅️➡️ แยกออก</button><button class="btn-ghost btn-sm" data-v="t">⇅ ผ่านกัน</button></div><div class="o"></div>';
+    var f = function () { $$('#pp button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.v === st.p); }); $$('#pm button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.v === st.m); });
+      var r = R[st.p + '|' + st.m]; $('.o', el).innerHTML = '<div class="ssts">' + stat('ภูมิลักษณ์ที่เกิด', r[0], 'var(--earth)') + stat('ตัวอย่างจริง', r[2]) + stat('แผ่นดินไหว', r[3], 'var(--bad)') + '</div><div>⚙️ ' + r[1] + '</div>'; };
+    $$('#pp button', el).forEach(function (b) { b.onclick = function () { st.p = b.dataset.v; f(); }; }); $$('#pm button', el).forEach(function (b) { b.onclick = function () { st.m = b.dataset.v; f(); }; }); f();
+  }
+};
+
+/* ---------------- games ---------------- */
+var GM = null;
+function gameView(u, li) {
+  var g = u.lessons[li].game; GM = { u: u, li: li, g: g, ok: 0, total: 0, i: 0 };
+  var head = '<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">🎮 เกม ' + esc(u.code) + '.' + (li + 1) + '</div><h2>' + esc(g.title) + '</h2><div id="gm"></div></div>';
+  render(head); $('#bBack').onclick = function () { openUnit(u.code); };
+  if (g.type === 'sort') gSort(); else if (g.type === 'match') gMatch(); else if (g.type === 'rockid') gRock(); else gTF();
+}
+function gSort() {
+  var items = shuffle(GM.g.items); GM.total = items.length;
+  var draw = function () { if (GM.i >= items.length) return gEnd(); var it = items[GM.i];
+    $('#gm').innerHTML = '<div class="small muted">ข้อ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="gcard">' + esc(it[0]) + '</div><div class="gbin">' + GM.g.cats.map(function (c, j) { return '<button data-j="' + j + '">' + esc(c) + '</button>'; }).join('') + '</div><div id="gf"></div>';
+    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = Number(b.dataset.j) === it[1]; if (ok) { GM.ok++; cheer(); } $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
+      $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ถูกต้อง' : '✘ ที่ถูกคือ “' + esc(GM.g.cats[it[1]]) + '”') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
+  draw();
+}
+function gTF() {
+  var items = shuffle(GM.g.items); GM.total = items.length;
+  var draw = function () { if (GM.i >= items.length) return gEnd(); var it = items[GM.i];
+    $('#gm').innerHTML = '<div class="small muted">ข้อ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="gcard">' + esc(it[0]) + '</div><div class="gbin"><button data-v="1">✔ ถูก</button><button data-v="0">✘ ผิด</button></div><div id="gf"></div>';
+    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = (b.dataset.v === '1') === it[1]; if (ok) { GM.ok++; cheer(); } $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
+      $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ถูกต้อง' : '✘ ข้อความนี้ ' + (it[1] ? 'ถูก' : 'ผิด')) + (it[2] ? ' — ' + esc(it[2]) : '') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
+  draw();
+}
+function gMatch() {
+  var P = GM.g.pairs, L = shuffle(P.map(function (_, i) { return i; })), R = shuffle(P.map(function (_, i) { return i; })), sel = null, done = {}, err = 0; GM.total = P.length;
+  var draw = function () { $('#gm').innerHTML = '<div class="small muted">แตะคำซ้าย แล้วแตะความหมายขวาที่คู่กัน • ผิด ' + err + ' ครั้ง</div><div class="mgrid"><div>' + L.map(function (i) { return '<button style="width:100%;margin:4px 0" class="' + (done[i] ? 'done' : sel === i ? 'sel' : '') + '" data-l="' + i + '">' + esc(P[i][0]) + '</button>'; }).join('') + '</div><div>' + R.map(function (i) { return '<button style="width:100%;margin:4px 0" class="' + (done[i] ? 'done' : '') + '" data-r="' + i + '">' + esc(P[i][1]) + '</button>'; }).join('') + '</div></div>';
+    $$('[data-l]').forEach(function (b) { b.onclick = function () { sel = Number(b.dataset.l); draw(); }; });
+    $$('[data-r]').forEach(function (b) { b.onclick = function () { if (sel === null) return toast('แตะคำทางซ้ายก่อน'); var r = Number(b.dataset.r); if (r === sel) { done[r] = 1; sel = null; cheer(); if (Object.keys(done).length === P.length) { GM.ok = Math.max(0, P.length - err); return gEnd(); } } else { err++; b.classList.add('err'); setTimeout(draw, 350); return; } draw(); }; }); };
+  draw();
+}
+function gRock() {
+  var items = shuffle(GM.g.items).slice(0, GM.g.rounds || GM.g.items.length); GM.total = items.length; GM.rock = true;
+  var draw = function () { if (GM.i >= items.length) return gEnd(); var it = items[GM.i], f = GM.u.figures[it[0]];
+    var opts = shuffle([it[1]].concat(shuffle(GM.g.names.filter(function (n) { return n !== it[1]; })).slice(0, 3)));
+    $('#gm').innerHTML = '<div class="small muted">ภาพที่ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="rockimg"><div class="fig"><img src="' + esc(f.src) + '" alt="ภาพหิน"></div><figcaption>ที่มา: ' + esc(f.credit) + '</figcaption></div><div class="q">หินในภาพคือหินอะไร</div>' +
+      opts.map(function (o) { return '<button class="opt" data-o="' + esc(o) + '"><b>🪨</b><span>' + esc(o) + '</span></button>'; }).join('') + '<div id="gf"></div>';
+    $$('[data-o]').forEach(function (b) { b.onclick = function () { var ok = b.dataset.o === it[1]; if (ok) { GM.ok++; cheer(); } $$('[data-o]').forEach(function (x) { x.disabled = true; x.classList.add(x.dataset.o === it[1] ? 'right' : x === b ? 'wrong' : 'dim'); });
+      $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ' : '✘ ที่ถูกคือ ' + esc(it[1]) + ' — ') + esc(it[2] || '') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
+  draw();
+}
+function gEnd() {
+  var pct = Math.round(GM.ok * 100 / Math.max(1, GM.total)), st = 'L' + (GM.li + 1) + 'G', u = GM.u, li = GM.li, pass = pct >= CFG.gamePass;
+  var p = up(u.code); p.steps = p.steps || {}; var rec = p.steps[st] || { best: 0, n: 0 }; rec.best = Math.max(rec.best || 0, pct); rec.n = (rec.n || 0) + 1; if (GM.rock) rec.rock = 1; p.steps[st] = rec; PROG.units = PROG.units || {}; PROG.units[u.code] = p;
+  var rock = !!GM.rock; call('step', { unit: u.code, step: st, percent: pct, title: GM.g.title, rock: rock, game: game() }).then(function (r) { PROG = r.progress; });
+  $('#gm').innerHTML = '<div class="center"><div class="score">' + pct + '%</div><p>' + (pass ? '🎉 ผ่านด่านนี้แล้ว ไปทำแบบฝึกหัดต่อได้' : 'ยังไม่ถึง ' + CFG.gamePass + '% ลองเล่นอีกครั้งนะ') + '</p><div class="row" style="justify-content:center"><button class="btn-ghost" id="gr">🔄 เล่นอีกครั้ง</button>' + (pass ? '<button class="btn" id="gx">✍️ ไปแบบฝึกหัด</button>' : '') + '</div></div>';
+  if (pass) cheer();
+  $('#gr').onclick = function () { gameView(u, li); };
+  if ($('#gx')) $('#gx').onclick = function () { quizView(u, 'L' + (li + 1) + 'E'); };
+}
+
+/* ---------------- quiz ---------------- */
+var QZ = null;
+function quizView(u, st) {
+  var bank, title, isTest = st === 'pre' || st === 'post';
+  if (isTest) { bank = u.test.map(function (q, i) { return { id: u.code + '-T' + i, q: q[0], c: q[1], a: q[2], src: q[3], e: q[4] || '' }; }); bank = shuffle(bank).slice(0, Math.min(CFG.testCount, bank.length)); title = st === 'pre' ? 'แบบทดสอบก่อนเรียน' : 'แบบทดสอบหลังเรียน'; }
+  else { var li = parseInt(st.slice(1), 10) - 1; bank = u.lessons[li].exercise.map(function (q, i) { return { id: u.code + '-L' + (li + 1) + 'E' + i, q: q[0], c: q[1], a: q[2], e: q[3] || '' }; }); bank = shuffle(bank); title = 'แบบฝึกหัด ' + u.code + '.' + (li + 1) + ' ' + u.lessons[li].title; }
+  bank = bank.map(function (q) { var real = /^TGeo/.test(q.src || ''), ord = real ? q.c.map(function (_, i) { return i; }) : shuffle(q.c.map(function (_, i) { return i; })); return { id: q.id, q: q.q, src: q.src, e: q.e, abcd: real, c: ord.map(function (i) { return q.c[i]; }), a: ord.indexOf(q.a) }; });
+  QZ = { u: u, st: st, bank: bank, ans: {}, title: title };
+  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">' + (isTest ? '📝' : '✍️') + ' หน่วย ' + esc(u.code) + '</div><h2>' + esc(title) + '</h2><p class="muted">' + bank.length + ' ข้อ • ' + (st === 'pre' ? 'ทำได้ครั้งเดียว ไม่ต้องกังวลคะแนน' : 'ผ่าน ' + CFG.passPercent + '% • ทำซ้ำได้') + '</p>' +
+    bank.map(function (q, i) { return '<div class="w" id="q' + i + '"><div class="q">' + (i + 1) + '. ' + esc(q.q) + '</div>' + q.c.map(function (c, ci) { return '<button class="opt" data-q="' + i + ',' + ci + '"><b>' + (q.abcd ? 'ABCD' : 'กขคง')[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') + '</div>'; }).join('') +
+    '<div class="navbar"><span class="small muted" id="qc">ตอบแล้ว 0/' + bank.length + '</span><button class="btn-earth" id="bSend">ส่งคำตอบ</button></div></div>');
+  $('#bBack').onclick = function () { openUnit(u.code); };
+  $$('[data-q]').forEach(function (b) { b.onclick = function () { var a = b.dataset.q.split(',').map(Number); QZ.ans[a[0]] = a[1]; $$('#q' + a[0] + ' .opt').forEach(function (x, j) { x.classList.toggle('sel', j === a[1]); }); $('#qc').textContent = 'ตอบแล้ว ' + Object.keys(QZ.ans).length + '/' + bank.length; }; });
+  $('#bSend').onclick = sendQuiz;
+}
+function sendQuiz() {
+  var n = QZ.bank.length, a = Object.keys(QZ.ans).length;
+  if (a < n && !$('#bSend').dataset.sure) { $('#bSend').dataset.sure = 1; $('#bSend').textContent = 'ยังเหลือ ' + (n - a) + ' ข้อ แตะอีกครั้งเพื่อส่ง'; return; }
+  var score = 0, items = QZ.bank.map(function (q, i) { var ok = QZ.ans[i] === q.a; if (ok) score++; return { id: q.id, q: q.q, src: q.src, ok: ok }; });
+  var u = QZ.u, st = QZ.st, p = up(u.code);
+  var exs = u.lessons.map(function (_, i) { var r = (p.steps || {})['L' + (i + 1) + 'E']; return r ? r.best || 0 : 0; });
+  if (/E$/.test(st)) { var li = parseInt(st.slice(1), 10) - 1; exs[li] = Math.max(exs[li], Math.round(score * 100 / n)); }
+  var exAvg = Math.round(exs.reduce(function (x, y) { return x + y; }, 0) / exs.length);
+  call('quiz', { unit: u.code, step: st, score: score, full: n, title: QZ.title, items: st === 'pre' || st === 'post' ? items : [], exerciseAvg: exAvg, game: game() }).then(function (r) {
+    PROG = r.progress; call('game', { game: game() }, true).catch(function () {});
+    quizResult(r, items);
+  });
+}
+function quizResult(r, items) {
+  var u = QZ.u, st = QZ.st, L = 'กขคง';
+  var head = '<div class="center"><div class="score">' + r.score + '/' + r.full + '</div><div class="mitr" style="font-size:20px">' + r.percent + '%</div><p>' + (st === 'pre' ? 'บันทึกคะแนนก่อนเรียนแล้ว ไปเรียนเนื้อหากัน!' : r.passed ? '🎉 ผ่านเกณฑ์ ' + CFG.passPercent + '%' + (r.newCert ? ' • ได้รับเกียรติบัตร ' + esc(r.newCert) : '') : 'ยังไม่ถึง ' + CFG.passPercent + '% ทบทวนแล้วลองใหม่ได้') + '</p></div>';
+  var rev = QZ.bank.map(function (q, i) { var ch = QZ.ans[i];
+    return '<div class="w"><div class="q">' + (i + 1) + '. ' + esc(q.q) + (q.src ? ' <span class="pill">' + esc(q.src) + '</span>' : '') + '</div>' + q.c.map(function (c, ci) { return '<div class="opt ' + (ci === q.a ? 'right' : ci === ch ? 'wrong' : 'dim') + '"><b>' + (q.abcd ? 'ABCD' : L)[ci] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (q.e ? '<div class="fb ' + (ch === q.a ? 'ok' : 'bad') + '">' + esc(q.e).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('');
+  render('<div class="card">' + head + '<div class="row" style="justify-content:center">' + (r.passed && /E$/.test(st) ? '<button class="btn" id="bGo">ไปต่อ ▶</button>' : '') + (st !== 'pre' ? '<button class="btn-ghost" id="bAgain">🔄 ทำอีกครั้ง</button>' : '') + (r.newCert ? '<button class="btn-earth" id="bC">🏅 ดูเกียรติบัตร</button>' : '') + '<button class="btn-ghost" id="bMap">แผนที่หน่วย</button></div></div>' +
+    '<div class="card"><h3>เฉลยและคำอธิบาย</h3>' + rev + '</div>');
+  if (r.passed && st !== 'post' && st !== 'pre') cheer();
+  $('#bMap').onclick = function () { openUnit(u.code); };
+  if ($('#bAgain')) $('#bAgain').onclick = function () { quizView(u, st); };
+  if ($('#bC')) $('#bC').onclick = function () { certView(r.newCert); };
+  if ($('#bGo')) $('#bGo').onclick = function () { var li = parseInt(st.slice(1), 10); if (li < u.lessons.length) lessonView(u, li); else quizView(u, 'post'); };
+}
+
+/* ---------------- tasks / certs / leaderboard ---------------- */
+function taskView(u) {
+  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><span class="wtag">📎 ใบงานหน่วย ' + esc(u.code) + '</span><h2>' + esc(u.task.title) + '</h2><div class="content">' + u.task.html + '</div><label>คำตอบ</label><textarea id="tx" rows="6"></textarea><label>แนบรูป (ไม่เกิน 5 MB)</label><input id="tf" type="file" accept="image/*,application/pdf"><button class="btn-earth" style="margin-top:12px" id="bSendT">ส่งใบงาน</button></div>');
+  $('#bBack').onclick = function () { openUnit(u.code); };
+  $('#bSendT').onclick = function () {
+    var f = $('#tf').files[0], send = function (file) { call('submitTask', { unit: u.code, text: $('#tx').value, file: file, max: u.task.max || 10 }).then(function () { toast('✅ ส่งใบงานแล้ว'); openUnit(u.code); }); };
+    if (!f) return send(null);
+    if (f.size > 5 * 1024 * 1024) return toast('ไฟล์ใหญ่เกิน 5 MB');
+    var rd = new FileReader(); rd.onload = function () { send({ name: f.name, mime: f.type, data: String(rd.result).split(',')[1] }); }; rd.readAsDataURL(f);
+  };
+}
+function myTasks() {
+  call('myTasks', {}).then(function (list) {
+    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>📝 ใบงานของฉัน</h2>' + (list.length ? '<div class="tablewrap"><table><tr><th>หน่วย</th><th>ส่งเมื่อ</th><th>คะแนน</th><th>ความเห็นครู</th></tr>' + list.map(function (t) { return '<tr><td>' + esc(t.unit) + '</td><td>' + esc(t.at) + (t.file ? ' • <a href="' + esc(t.file) + '" target="_blank" rel="noopener">ไฟล์</a>' : '') + '</td><td>' + (t.score === null ? 'รอตรวจ' : t.score + '/' + t.max) + '</td><td>' + esc(t.fb || '') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="muted">ยังไม่ได้ส่งใบงาน ใบงานอยู่ในหน้าแผนที่ของแต่ละหน่วย</p>') + '</div>');
+    $('#bBack').onclick = goHome;
+  });
+}
+function myCerts() {
+  var list = Object.keys(PROG.units || {}).filter(function (k) { return PROG.units[k].cert; });
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🏅 เกียรติบัตรของฉัน</h2>' + (list.length ? list.map(function (k) { return '<div class="st done"><div class="ic">🏅</div><div class="grow"><b>หน่วย ' + esc(k) + '</b><small>' + esc(PROG.units[k].cert) + '</small></div><button class="btn-earth btn-sm" data-c="' + esc(PROG.units[k].cert) + '">ดู/พิมพ์</button></div>'; }).join('') : '<p class="muted">สอบหลังเรียนผ่านเกณฑ์เพื่อรับเกียรติบัตรประจำหน่วย</p>') + '</div>');
+  $('#bBack').onclick = goHome; $$('[data-c]').forEach(function (b) { b.onclick = function () { certView(b.dataset.c); }; });
+}
+function certHTML(c, verified) {
+  var url = (c.site || location.href.split('#')[0]) + '#verify=' + encodeURIComponent(c.no);
+  return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div><div>' + esc(c.room ? 'ห้อง ' + c.room : '') + '</div><p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
+    '<div class="signs"><div>' + esc(c.teacher) + '<br>' + esc(c.teacherPosition) + '</div>' + (c.director ? '<div>' + esc(c.director) + '<br>' + esc(c.directorPosition) + '</div>' : '') + '</div><div class="row" style="justify-content:center;margin-top:16px"><div id="qr"></div><div class="small muted" style="text-align:left">เลขที่ ' + esc(c.no) + '<br>สแกนเพื่อตรวจสอบ' + (verified ? '' : '') + '</div></div></div>' +
+    '<script type="text/x" id="qrurl">' + esc(url) + '<\/script>';
+}
+function drawQR() { var el = $('#qr'), u = $('#qrurl'); if (el && u && window.QRCode) new window.QRCode(el, { text: u.textContent, width: 96, height: 96 }); }
+function certView(no) {
+  call('certificate', { no: no }).then(function (c) { render('<div class="no-print row"><button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><button class="btn-earth btn-sm" id="bPrint">🖨️ พิมพ์ / บันทึก PDF</button></div><div style="margin-top:12px">' + certHTML(c) + '</div>'); drawQR(); $('#bBack').onclick = goHome; $('#bPrint').onclick = function () { window.print(); }; });
+}
+function verifyView(no) {
+  call('verify', { no: no }).then(function (c) { render('<div class="card center">' + (c.valid ? '<h2 style="color:var(--ok)">✅ เกียรติบัตรนี้ออกโดยระบบจริง</h2><p>' + esc(c.no) + ' • ' + esc(c.name) + ' • ' + esc(c.title) + ' • ' + esc(c.date) + '</p>' : '<h2 style="color:var(--bad)">❌ ไม่พบเกียรติบัตรเลขนี้</h2>') + '<button class="btn" id="bH">ไปหน้าบทเรียน</button></div>'); $('#bH').onclick = function () { location.hash = ''; ME ? goHome() : showLogin(); }; });
+}
+function leaderboard(scope) {
+  scope = typeof scope === 'string' ? scope : 'mine';
+  call('leaderboard', { room: scope }).then(function (d) {
+    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🏆 กระดานคะแนน</h2><div class="wtabs"><button class="btn-ghost btn-sm ' + (scope === 'mine' ? 'on' : '') + '" data-s="mine">ห้องของฉัน</button><button class="btn-ghost btn-sm ' + (scope === 'all' ? 'on' : '') + '" data-s="all">ทุกห้อง</button></div>' +
+      '<div class="tablewrap"><table class="lb"><tr><th>#</th><th>ชื่อ</th><th>ห้อง</th><th>ผ่าน (หน่วย)</th><th>แต้ม</th></tr>' + d.top.map(function (r) { return '<tr><td class="' + (r.me ? 'me' : '') + '">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank) + '</td><td class="' + (r.me ? 'me' : '') + '">' + esc(r.name) + (r.me ? ' (ฉัน)' : '') + '</td><td>' + esc(r.room) + '</td><td>' + r.done + '</td><td><b>' + r.pts + '</b></td></tr>'; }).join('') + '</table></div>' +
+      (d.me && d.me.rank > 20 ? '<p>อันดับของฉัน: ' + d.me.rank + ' จาก ' + d.total + '</p>' : '') + '</div>');
+    $('#bBack').onclick = goHome; $$('[data-s]').forEach(function (b) { b.onclick = function () { leaderboard(b.dataset.s); }; });
+  });
+}
+function changePw() {
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px;max-width:480px"><h2>🔑 เปลี่ยนรหัสผ่าน</h2><label>รหัสผ่านเดิม</label><input id="o" type="password"><label>รหัสผ่านใหม่</label><input id="n" type="password"><button class="btn" style="margin-top:12px" id="bS">บันทึก</button></div>');
+  $('#bBack').onclick = goHome; $('#bS').onclick = function () { call('changePassword', { oldPassword: $('#o').value, newPassword: $('#n').value }).then(function () { toast('✅ เปลี่ยนรหัสผ่านแล้ว'); goHome(); }); };
+}
+
+/* ---------------- ครู ---------------- */
+function adminOpen() {
+  if (ADM) return adminStudents();
+  render('<div class="card" style="max-width:460px;margin:0 auto"><h2>👩‍🏫 สำหรับครู</h2><label>รหัสผ่านครู</label><input id="ap" type="password"><button class="btn" style="margin-top:12px" id="bA">เข้าสู่ระบบ</button><button class="btn-ghost" style="margin:12px 0 0 6px" id="bH">กลับ</button></div>');
+  $('#bA').onclick = function () { call('adminLogin', { password: $('#ap').value }).then(function (r) { ADM = r; adminStudents(); }); };
+  $('#bH').onclick = function () { ME ? goHome() : showLogin(); };
+}
+function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
+function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
+function adminStudents(room) {
+  room = room || '';
+  call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
+    var units = openUnits().map(function (o) { return o.code; });
+    var rooms = '<select id="ar" style="width:auto"><option value="">ทุกห้อง</option>' + CFG.classes.map(function (r) { return '<option ' + (r === room ? 'selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select>';
+    render(adminTabs('s') + '<div class="card"><div class="row"><b class="grow">ผู้เรียน ' + list.length + ' คน</b>' + rooms + '<button class="btn-ghost btn-sm" id="csv">📋 คัดลอกเป็นตาราง</button></div><div class="tablewrap"><table><tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ</th>' + units.map(function (c) { return '<th>' + esc(c) + '<br><small>ก่อน/หลัง</small></th>'; }).join('') + '<th>แต้ม</th><th>เข้าใช้ล่าสุด</th><th></th></tr>' +
+      list.map(function (s) { return '<tr><td>' + esc(s.room) + '</td><td>' + s.no + '</td><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + '</small></td>' + units.map(function (c) { var x = s.units[c]; return '<td style="background:' + (x && x.pass ? '#dcfce7' : x ? '#fef9c3' : '#fff') + '">' + (x ? esc(x.pre === '' ? '-' : x.pre) + ' / ' + esc(x.post === '' ? '-' : x.post) + (x.pass ? ' 🏅' : '') : '-') + '</td>'; }).join('') + '<td>' + (s.prog ? s.prog.pts : 0) + '</td><td>' + esc(s.last) + '</td><td><button class="btn-ghost btn-sm" data-rs="' + esc(s.id) + '">รีเซ็ตรหัส</button></td></tr>'; }).join('') + '</table></div></div>');
+    bindTabs(); $('#ar').onchange = function () { adminStudents(this.value); };
+    $$('[data-rs]').forEach(function (b) { b.onclick = function () { if (b.dataset.sure) { call('adminReset', { token: ADM.token, studentId: b.dataset.rs }).then(function (m) { toast(m); }); } else { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; } }; });
+    $('#csv').onclick = function () { var t = ['ห้อง\tเลขที่\tเลขประจำตัว\tชื่อ\t' + units.map(function (c) { return c + ' ก่อน\t' + c + ' หลัง'; }).join('\t') + '\tแต้ม'].concat(list.map(function (s) { return [s.room, s.no, s.id, s.name].concat([].concat.apply([], units.map(function (c) { var x = s.units[c] || {}; return [x.pre === undefined ? '' : x.pre, x.post === undefined ? '' : x.post]; })), [s.prog ? s.prog.pts : 0]).join('\t'); })).join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้ ใช้ข้อมูลในแท็บ ผลรายหน่วย แทน'); }); };
+  });
+}
+function adminTasks(status) {
+  status = status || 'wait';
+  call('adminTasks', { token: ADM.token, status: status }).then(function (list) {
+    render(adminTabs('t') + '<div class="card"><div class="wtabs">' + [['wait', 'รอตรวจ'], ['done', 'ตรวจแล้ว'], ['all', 'ทั้งหมด']].map(function (s) { return '<button class="btn-ghost btn-sm ' + (s[0] === status ? 'on' : '') + '" data-ts="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+      (list.length ? list.map(function (t) { return '<div class="w"><b>' + esc(t.name) + '</b> • ' + esc(t.room) + ' • หน่วย ' + esc(t.unit) + ' <small class="muted">' + esc(t.at) + '</small><div style="white-space:pre-wrap;margin:6px 0">' + esc(t.text) + '</div>' + (t.file ? '<a href="' + esc(t.file) + '" target="_blank" rel="noopener">📎 เปิดไฟล์แนบ</a>' : '') +
+        '<div class="row" style="margin-top:8px"><input type="number" min="0" max="' + t.max + '" value="' + (t.score === null ? '' : t.score) + '" style="width:90px" id="s' + t.row + '"> / ' + t.max + '<input placeholder="ความเห็นครู" value="' + esc(t.fb || '') + '" class="grow" id="f' + t.row + '"><button class="btn btn-sm" data-g="' + t.row + '">บันทึก</button></div></div>'; }).join('') : '<p class="muted">ไม่มีรายการ</p>') + '</div>');
+    bindTabs(); $$('[data-ts]').forEach(function (b) { b.onclick = function () { adminTasks(b.dataset.ts); }; });
+    $$('[data-g]').forEach(function (b) { b.onclick = function () { var r = b.dataset.g; call('adminGrade', { token: ADM.token, row: r, score: $('#s' + r).value, feedback: $('#f' + r).value }).then(function () { toast('✅ บันทึกแล้ว'); }); }; });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  $('#logo').onclick = function () { ME ? goHome() : CFG && showLogin(); };
+  $('#adm').onclick = function (e) { e.preventDefault(); if (CFG) adminOpen(); };
+  window.addEventListener('hashchange', function () { if (/^#verify=/.test(location.hash) && CFG) verifyView(decodeURIComponent(location.hash.slice(8))); });
+  boot();
+});
+window.__tgeo = { drawQR: drawQR };
+})();

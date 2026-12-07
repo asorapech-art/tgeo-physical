@@ -1,0 +1,416 @@
+/**
+ * TGeo บทเรียนออนไลน์ สอวน. ภูมิศาสตร์ — API สำหรับหน้าเว็บบน GitHub Pages
+ * ครูสรเพชร อาจเดช • โรงเรียนนางรอง
+ *
+ * ติดตั้ง: เปิด Google Sheet "TGeo ภูมิศาสตร์กายภาพ ฐานข้อมูลบทเรียนออนไลน์" > ส่วนขยาย > Apps Script
+ *   วางไฟล์นี้ > Run setup (อนุญาตสิทธิ์) > Deploy > New deployment > Web app
+ *   Execute as: Me • Who has access: Anyone > คัดลอก URL ลงท้าย /exec ไปใส่ใน config.js ของหน้าเว็บ
+ *
+ * หมายเหตุ: เนื้อหาและเฉลยอยู่บนหน้าเว็บ (GitHub) ระบบนี้ตรวจคะแนนฝั่งเบราว์เซอร์แล้วส่งผลมาบันทึก
+ * เหมาะกับการฝึกฝน ไม่ใช่การสอบวัดผลที่ต้องกันการโกง
+ */
+
+var SH = {
+  SET: 'ตั้งค่า', OUT: 'โครงหลักสูตร', STU: 'นักเรียน', PROG: 'ความก้าวหน้า', RES: 'ผลรายหน่วย',
+  ATT: 'ประวัติการทำแบบทดสอบ', LOG: 'ประวัติการเข้าใช้', CERT: 'เกียรติบัตร', TASK: 'ใบงาน', STAT: 'สถิติข้อสอบ'
+};
+var HEAD = {
+  STU: ['เลขประจำตัว', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ห้อง', 'เลขที่', 'passwordHash', 'salt', 'วันที่ลงทะเบียน', 'เข้าใช้ล่าสุด', 'จำนวนครั้งที่เข้าใช้'],
+  PROG: ['เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'หน่วยที่ผ่าน', 'กำลังเรียน', 'แต้มสะสม', 'อัปเดตล่าสุด', 'progressJSON'],
+  RES: ['เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'ก่อนเรียน (ร้อยละ)', 'หลังเรียนสูงสุด (ร้อยละ)', 'หลังเรียนครั้งแรก (ร้อยละ)', 'จำนวนครั้งสอบหลังเรียน', 'แบบฝึกเฉลี่ย (ร้อยละ)', 'ผ่าน', 'เลขเกียรติบัตร', 'อัปเดตล่าสุด'],
+  ATT: ['วันเวลา', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'ขั้นตอน', 'รายการ', 'คะแนน', 'เต็ม', 'ร้อยละ', 'ผล'],
+  LOG: ['วันเวลา', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'กิจกรรม', 'รายละเอียด'],
+  CERT: ['เลขที่เกียรติบัตร', 'วันที่ออก', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'ประเภท', 'รายการ', 'คะแนน (ร้อยละ)'],
+  TASK: ['วันเวลาส่ง', 'เลขประจำตัว', 'ชื่อ-สกุล', 'ห้อง', 'รหัสหน่วย', 'คำตอบ', 'ไฟล์แนบ', 'fileId', 'คะแนน', 'คะแนนเต็ม', 'ความเห็นครู', 'ตรวจเมื่อ'],
+  STAT: ['รหัสข้อ', 'รหัสหน่วย', 'แหล่งที่มา', 'คำถาม', 'ก่อนเรียน: ตอบ', 'ก่อนเรียน: ถูก', 'หลังเรียน: ตอบ', 'หลังเรียน: ถูก']
+};
+var DEFAULTS = [
+  ['courseName', 'สอวน. ภูมิศาสตร์ เล่ม 1 ภูมิศาสตร์กายภาพ', 'ชื่อหลักสูตร'],
+  ['schoolName', 'โรงเรียนนางรอง', 'ชื่อโรงเรียน'],
+  ['teacherName', 'นายสรเพชร อาจเดช', 'ครูผู้สอน'],
+  ['teacherPosition', 'ครูผู้สอน', 'ตำแหน่งครูผู้สอน'],
+  ['directorName', '', 'ผู้ลงนามคนที่ 2'],
+  ['directorPosition', 'ผู้อำนวยการโรงเรียนนางรอง', 'ตำแหน่งผู้ลงนามคนที่ 2'],
+  ['classes', 'ม.4/1,ม.4/2,ม.5/1,ม.5/2,ม.6/1,ม.6/2', 'รายชื่อห้อง คั่นด้วยจุลภาค'],
+  ['passPercent', 70, 'เกณฑ์ผ่าน (ร้อยละ)'],
+  ['gamePass', 60, 'เกณฑ์ผ่านเกม (ร้อยละ)'],
+  ['weightExercise', 30, ''], ['weightPost', 70, ''], ['weightTask', 0, ''],
+  ['testCount', 20, 'จำนวนข้อสอบก่อน/หลังเรียน'],
+  ['lockOrder', 'TRUE', 'TRUE = ต้องเรียนตามลำดับ'],
+  ['openRegister', 'TRUE', 'TRUE = เปิดลงทะเบียน'],
+  ['adminPassword', 'admin1234', 'รหัสหน้าครู'],
+  ['siteUrl', '', 'ลิงก์ GitHub Pages'],
+  ['certPrefix', 'TGEO', 'อักษรนำหน้าเลขเกียรติบัตร']
+];
+var TTL = 21600;
+
+/* ============ Web app ============ */
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action) return out(handle(p.action, p.payload ? JSON.parse(p.payload) : {}), p.callback);
+  return out({ ok: true, data: 'TGeo API พร้อมใช้งาน' });
+}
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'คำขอไม่ถูกต้อง' }); }
+  return out(handle(body.action, body.payload || {}));
+}
+function out(obj, cb) {
+  var s = JSON.stringify(obj);
+  if (cb && /^[A-Za-z_$][\w$]*$/.test(cb)) return ContentService.createTextOutput(cb + '(' + s + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+}
+/** เรียกตรงได้ทั้งจาก doPost และตัวจำลอง */
+function handle(action, payload) {
+  try {
+    var fn = API[action];
+    if (!fn) throw new Error('ไม่รู้จักคำสั่ง: ' + action);
+    return { ok: true, data: fn(payload || {}) };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+/* ============ API ============ */
+var API = {
+  config: function () {
+    var s = settings();
+    return {
+      courseName: s.courseName, schoolName: s.schoolName, teacherName: s.teacherName,
+      classes: String(s.classes).split(',').map(trim).filter(String),
+      passPercent: num(s.passPercent), gamePass: num(s.gamePass), testCount: num(s.testCount) || 20,
+      lockOrder: bool(s.lockOrder), openRegister: bool(s.openRegister),
+      outline: outline()
+    };
+  },
+
+  register: function (p) {
+    var s = settings();
+    if (!bool(s.openRegister)) throw new Error('ขณะนี้ปิดการลงทะเบียน กรุณาติดต่อครู');
+    var id = clean(p.studentId), pw = String(p.password || '');
+    if (!/^\d{4,10}$/.test(id)) throw new Error('เลขประจำตัวต้องเป็นตัวเลข 4–10 หลัก');
+    if (!p.prefix || !clean(p.firstName) || !clean(p.lastName)) throw new Error('กรอกคำนำหน้า ชื่อ และนามสกุลให้ครบ');
+    var rooms = String(s.classes).split(',').map(trim);
+    if (rooms.indexOf(p.room) < 0) throw new Error('กรุณาเลือกห้องเรียน');
+    var no = parseInt(p.number, 10);
+    if (!(no >= 1 && no <= 70)) throw new Error('เลขที่ไม่ถูกต้อง');
+    if (pw.length < 4) throw new Error('รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร');
+    return locked(function () {
+      var sh = sheet('STU');
+      if (findRow(sh, id)) throw new Error('เลขประจำตัวนี้ลงทะเบียนแล้ว ถ้าลืมรหัสผ่านให้ติดต่อครู');
+      var salt = Utilities.getUuid().slice(0, 8), now = new Date();
+      sh.appendRow(["'" + id, p.prefix, clean(p.firstName), clean(p.lastName), p.room, no, hash(pw, salt), salt, now, now, 1]);
+      var stu = { id: id, prefix: p.prefix, first: clean(p.firstName), last: clean(p.lastName), room: p.room, no: no };
+      log(stu, 'ลงทะเบียน', '');
+      return session(stu);
+    });
+  },
+
+  login: function (p) {
+    var id = clean(p.studentId), sh = sheet('STU'), r = findRow(sh, id);
+    if (!r) throw new Error('ไม่พบเลขประจำตัวนี้ กรุณาลงทะเบียนก่อน');
+    var v = r.values;
+    if (hash(String(p.password || ''), v[7]) !== v[6]) throw new Error('รหัสผ่านไม่ถูกต้อง');
+    sh.getRange(r.row, 10, 1, 2).setValues([[new Date(), (num(v[10]) || 0) + 1]]);
+    var stu = toStudent(v);
+    log(stu, 'เข้าสู่ระบบ', '');
+    return session(stu);
+  },
+
+  resume: function (p) { var stu = auth(p.token); return { token: p.token, student: stu, progress: loadProg(stu.id) }; },
+  logout: function (p) { CacheService.getScriptCache().remove('t_' + p.token); return true; },
+
+  changePassword: function (p) {
+    var stu = auth(p.token), sh = sheet('STU'), r = findRow(sh, stu.id);
+    if (hash(String(p.oldPassword || ''), r.values[7]) !== r.values[6]) throw new Error('รหัสผ่านเดิมไม่ถูกต้อง');
+    if (String(p.newPassword || '').length < 4) throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
+    var salt = Utilities.getUuid().slice(0, 8);
+    sh.getRange(r.row, 7, 1, 2).setValues([[hash(p.newPassword, salt), salt]]);
+    return true;
+  },
+
+  /** อ่านเนื้อหา / เล่นเกม */
+  step: function (p) {
+    var stu = auth(p.token), u = unitOpen(p.unit), st = String(p.step);
+    if (!/^L\d+[CG]$/.test(st)) throw new Error('ขั้นตอนไม่ถูกต้อง');
+    var prog = loadProg(stu.id), up = unitProg(prog, u.code);
+    markDay(prog);
+    if (st.slice(-1) === 'C') {
+      up.steps[st] = { done: 1, at: Date.now() };
+      if (p.exam) up.examDone = true;
+      log(stu, 'อ่านเนื้อหา', u.code + ' ' + st + ' ' + (p.title || ''));
+    } else {
+      var pct = clamp(p.percent), rec = up.steps[st] || { best: 0, n: 0 };
+      rec.n++; rec.best = Math.max(rec.best || 0, pct); rec.at = Date.now(); if (p.rock) rec.rock = 1; up.steps[st] = rec;
+      attempt(stu, u.code, 'เกม', 'เกม: ' + (p.title || st), pct, 100, pct >= num(settings().gamePass));
+    }
+    applyGame(prog, p.game);
+    saveProg(stu, prog);
+    return { progress: prog };
+  },
+
+  /** ส่งผลแบบทดสอบ (ตรวจคะแนนที่เบราว์เซอร์) */
+  quiz: function (p) {
+    var stu = auth(p.token), u = unitOpen(p.unit), st = String(p.step), s = settings();
+    if (!(st === 'pre' || st === 'post' || /^L\d+E$/.test(st))) throw new Error('ขั้นตอนไม่ถูกต้อง');
+    var full = Math.max(1, parseInt(p.full, 10) || 0), score = Math.max(0, Math.min(full, parseInt(p.score, 10) || 0));
+    var pct = Math.round(score * 100 / full), pass = num(s.passPercent);
+    var prog = loadProg(stu.id), up = unitProg(prog, u.code), res = { percent: pct, score: score, full: full };
+    markDay(prog);
+    if (st === 'pre') {
+      if (up.pre) throw new Error('ทำแบบทดสอบก่อนเรียนหน่วยนี้แล้ว (ทำได้ครั้งเดียว)');
+      up.pre = { s: score, f: full, p: pct, at: Date.now() };
+      attempt(stu, u.code, 'สอบก่อนเรียน', 'ก่อนเรียน ' + u.code, score, full, true);
+      res.passed = true;
+    } else {
+      var key = st === 'post' ? 'post' : st;
+      var rec = (st === 'post' ? up.post : up.steps[st]) || { best: 0, n: 0 };
+      rec.n = (rec.n || 0) + 1;
+      if (rec.first === undefined) rec.first = pct;
+      if (pct >= (rec.best || 0)) { rec.best = pct; rec.s = score; rec.f = full; }
+      rec.at = Date.now();
+      if (st === 'post') up.post = rec; else up.steps[st] = rec;
+      res.passed = pct >= pass; res.best = rec.best; res.attempts = rec.n;
+      attempt(stu, u.code, st === 'post' ? 'สอบหลังเรียน' : 'แบบฝึก', (p.title || key) + ' ' + u.code, score, full, res.passed);
+      if (st === 'post' && rec.best >= pass && !up.cert) {
+        up.cert = issueCert(stu, 'หน่วยการเรียนรู้', 'หน่วย ' + u.code + ' ' + u.title, rec.best);
+        res.newCert = up.cert;
+        log(stu, 'รับเกียรติบัตร', u.code + ' ' + up.cert);
+      }
+    }
+    if ((st === 'pre' || st === 'post') && p.items && p.items.length) stats(u.code, st, p.items);
+    applyGame(prog, p.game);
+    saveProg(stu, prog);
+    writeResult(stu, u.code, up, p.exerciseAvg);
+    res.progress = prog;
+    return res;
+  },
+
+  /** บันทึกแต้ม/ป้ายรางวัลที่คำนวณจากหน้าเว็บ */
+  game: function (p) { var stu = auth(p.token), prog = loadProg(stu.id); applyGame(prog, p.game); saveProg(stu, prog); return true; },
+
+  certificate: function (p) {
+    var stu = auth(p.token), r = findRow(sheet('CERT'), clean(p.no));
+    if (!r || String(r.values[2]).replace(/^'/, '') !== stu.id) throw new Error('ไม่พบเกียรติบัตร');
+    return certInfo(r.values);
+  },
+  verify: function (p) {
+    var r = findRow(sheet('CERT'), clean(p.no));
+    if (!r) return { valid: false };
+    var c = certInfo(r.values); c.valid = true; c.name = mask(c.name); return c;
+  },
+
+  leaderboard: function (p) {
+    var stu = auth(p.token), rows = data('PROG'), sRows = data('STU'), names = {};
+    sRows.forEach(function (r) { names[sid(r[0])] = r[1] + r[2] + ' ' + String(r[3]).charAt(0) + '.'; });
+    var list = rows.map(function (r) { return { id: sid(r[0]), name: names[sid(r[0])] || r[1], room: r[2], done: num(r[3]), pts: num(r[5]) }; })
+      .filter(function (x) { return !p.room || p.room === 'all' || x.room === (p.room === 'mine' ? stu.room : p.room); })
+      .sort(function (a, b) { return b.pts - a.pts || b.done - a.done; });
+    list.forEach(function (x, i) { x.rank = i + 1; x.me = x.id === stu.id; });
+    var me = list.filter(function (x) { return x.me; })[0] || null;
+    return { top: list.slice(0, 20).map(strip), me: me ? strip(me) : null, total: list.length };
+  },
+
+  myTasks: function (p) {
+    var stu = auth(p.token);
+    return data('TASK').filter(function (r) { return sid(r[1]) === stu.id; })
+      .map(function (r) { return { unit: sid(r[4]), at: fmt(r[0]), text: r[5], file: r[6], score: r[8] === '' ? null : num(r[8]), max: num(r[9]), fb: r[10] }; });
+  },
+  submitTask: function (p) {
+    var stu = auth(p.token), u = unitOpen(p.unit);
+    var text = String(p.text || '').slice(0, 5000), url = '', fid = '';
+    if (!text.trim() && !p.file) throw new Error('กรุณาพิมพ์คำตอบหรือแนบไฟล์');
+    if (p.file && p.file.data) {
+      if (String(p.file.data).length > 7000000) throw new Error('ไฟล์ใหญ่เกิน 5 MB');
+      var blob = Utilities.newBlob(Utilities.base64Decode(p.file.data), p.file.mime || 'image/jpeg', stu.id + '_' + u.code + '_' + (p.file.name || 'file'));
+      var f = taskFolder().createFile(blob);
+      url = f.getUrl(); fid = f.getId();
+    }
+    return locked(function () {
+      var sh = sheet('TASK'), all = data('TASK'), row = -1;
+      for (var i = 0; i < all.length; i++) if (sid(all[i][1]) === stu.id && sid(all[i][4]) === u.code) row = i + 2;
+      var vals = [new Date(), "'" + stu.id, full(stu), stu.room, "'" + u.code, text, url, fid, '', num(p.max) || 10, '', ''];
+      if (row > 0) { if (!url) { var old = sh.getRange(row, 7, 1, 2).getValues()[0]; vals[6] = old[0]; vals[7] = old[1]; } sh.getRange(row, 1, 1, vals.length).setValues([vals]); }
+      else sh.appendRow(vals);
+      log(stu, 'ส่งใบงาน', u.code);
+      return true;
+    });
+  },
+
+  /* ---------- ครู ---------- */
+  adminLogin: function (p) {
+    if (String(p.password) !== String(settings().adminPassword)) throw new Error('รหัสผ่านครูไม่ถูกต้อง');
+    var t = 'A' + Utilities.getUuid(); CacheService.getScriptCache().put('a_' + t, '1', TTL);
+    return { token: t, sheetUrl: ss().getUrl() };
+  },
+  adminStudents: function (p) {
+    admin(p.token);
+    var res = {}; data('RES').forEach(function (r) { var k = sid(r[0]); (res[k] = res[k] || {})[sid(r[3])] = { pre: r[4], post: r[5], first: r[6], n: r[7], ex: r[8], pass: r[9] === 'ผ่าน', cert: r[10] }; });
+    var prog = {}; data('PROG').forEach(function (r) { prog[sid(r[0])] = { done: num(r[3]), cur: r[4], pts: num(r[5]), at: fmt(r[6]) }; });
+    return data('STU').filter(function (r) { return !p.room || r[4] === p.room; }).map(function (r) {
+      var id = sid(r[0]);
+      return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), last: fmt(r[9]), logins: num(r[10]), units: res[id] || {}, prog: prog[id] || null };
+    }).sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; });
+  },
+  adminTasks: function (p) {
+    admin(p.token);
+    return data('TASK').map(function (r, i) { return { row: i + 2, at: fmt(r[0]), id: sid(r[1]), name: r[2], room: r[3], unit: sid(r[4]), text: r[5], file: r[6], score: r[8] === '' ? null : num(r[8]), max: num(r[9]) || 10, fb: r[10] }; })
+      .filter(function (t) { return (!p.unit || t.unit === p.unit) && (!p.room || t.room === p.room) && (p.status === 'all' || (p.status === 'done' ? t.score !== null : t.score === null)); });
+  },
+  adminGrade: function (p) {
+    admin(p.token);
+    var sh = sheet('TASK'), row = parseInt(p.row, 10);
+    if (!(row >= 2)) throw new Error('แถวไม่ถูกต้อง');
+    var max = num(sh.getRange(row, 10).getValue()) || 10, sc = Math.max(0, Math.min(max, Number(p.score)));
+    sh.getRange(row, 9, 1, 4).setValues([[sc, max, String(p.feedback || ''), new Date()]]);
+    return true;
+  },
+  adminReset: function (p) {
+    admin(p.token);
+    var sh = sheet('STU'), r = findRow(sh, clean(p.studentId));
+    if (!r) throw new Error('ไม่พบนักเรียน');
+    var salt = Utilities.getUuid().slice(0, 8);
+    sh.getRange(r.row, 7, 1, 2).setValues([[hash(sid(r.values[0]), salt), salt]]);
+    return 'รีเซ็ตแล้ว รหัสผ่านใหม่ = เลขประจำตัว';
+  }
+};
+
+/* ============ ส่วนช่วย ============ */
+function setup() {
+  var book = ss();
+  Object.keys(HEAD).forEach(function (k) {
+    var sh = book.getSheetByName(SH[k]) || book.insertSheet(SH[k]);
+    var cur = sh.getRange(1, 1, 1, HEAD[k].length).getValues()[0];
+    if (cur.join('|') !== HEAD[k].join('|')) sh.getRange(1, 1, 1, HEAD[k].length).setValues([HEAD[k]]);
+    sh.setFrozenRows(1);
+  });
+  var set = book.getSheetByName(SH.SET) || book.insertSheet(SH.SET);
+  if (set.getLastRow() < 1) set.getRange(1, 1, 1, 3).setValues([['คีย์', 'ค่า', 'คำอธิบาย']]);
+  var have = set.getLastRow() > 1 ? set.getRange(2, 1, set.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  DEFAULTS.forEach(function (d) { if (have.indexOf(d[0]) < 0) set.appendRow(d); });
+  if (!book.getSheetByName(SH.OUT)) {
+    var o = book.insertSheet(SH.OUT);
+    o.getRange(1, 1, 2, 9).setValues([['รหัสหน่วย', 'บทที่', 'ชื่อบท', 'ชื่อหน่วย', 'หน้าตำรา', 'ไฟล์เนื้อหา', 'สถานะ', 'ข้อสอบจริงที่ตรงหัวข้อ', 'หมายเหตุ'],
+      ["'1.1", 1, 'โลกและภูมิลักษณ์', 'โลก โครงสร้าง และส่วนประกอบ', "'1–19", 'content/1-1.json', 'เปิด', '', '']]);
+  }
+  try { book.setSpreadsheetTimeZone('Asia/Bangkok'); } catch (e) {}
+  return 'พร้อมใช้งาน';
+}
+
+function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
+function sheet(k) { var sh = ss().getSheetByName(SH[k]); if (!sh) throw new Error('ไม่พบแท็บ ' + SH[k] + ' (Run setup)'); return sh; }
+function data(k) { var sh = sheet(k), n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, sh.getLastColumn()).getValues(); }
+function findRow(sh, id) {
+  var n = sh.getLastRow(); if (n < 2) return null;
+  var ids = sh.getRange(2, 1, n - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (sid(ids[i][0]) === String(id)) return { row: i + 2, values: sh.getRange(i + 2, 1, 1, sh.getLastColumn()).getValues()[0] };
+  return null;
+}
+function upsert(k, id, vals) { var sh = sheet(k), r = findRow(sh, id); if (r) sh.getRange(r.row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals); }
+function settings() {
+  var c = CacheService.getScriptCache(), raw = c.get('settings');
+  if (raw) return JSON.parse(raw);
+  var s = {}; DEFAULTS.forEach(function (d) { s[d[0]] = d[1]; });
+  data('SET').forEach(function (r) { if (r[0] !== '') s[String(r[0])] = r[1]; });
+  c.put('settings', JSON.stringify(s), 120);
+  return s;
+}
+function outline() {
+  return data('OUT').filter(function (r) { return String(r[0]) !== ''; }).map(function (r) {
+    return { code: String(r[0]).replace(/^'/, ''), chapter: num(r[1]), chapterTitle: String(r[2]), title: String(r[3]), pages: String(r[4]).replace(/^'/, ''), file: String(r[5]), status: String(r[6]) || 'กำลังจัดทำ', exams: String(r[7] || '') };
+  });
+}
+function unitOpen(code) {
+  var u = outline().filter(function (x) { return x.code === String(code); })[0];
+  if (!u) throw new Error('ไม่พบหน่วย ' + code);
+  if (u.status !== 'เปิด') throw new Error('หน่วยนี้ยังไม่เปิด');
+  return u;
+}
+function session(stu) {
+  var t = Utilities.getUuid();
+  CacheService.getScriptCache().put('t_' + t, JSON.stringify(stu), TTL);
+  return { token: t, student: stu, progress: loadProg(stu.id) };
+}
+function auth(t) {
+  var raw = t && CacheService.getScriptCache().get('t_' + t);
+  if (!raw) throw new Error('SESSION_EXPIRED');
+  CacheService.getScriptCache().put('t_' + t, raw, TTL);
+  return JSON.parse(raw);
+}
+function admin(t) { if (!t || !CacheService.getScriptCache().get('a_' + t)) throw new Error('SESSION_EXPIRED'); }
+function toStudent(v) { return { id: sid(v[0]), prefix: v[1], first: v[2], last: v[3], room: v[4], no: num(v[5]) }; }
+function full(s) { return s.prefix + s.first + ' ' + s.last; }
+function loadProg(id) { var r = findRow(sheet('PROG'), id); return r ? safe(r.values[7]) : {}; }
+function unitProg(prog, code) { prog.units = prog.units || {}; var u = prog.units[code] = prog.units[code] || {}; u.steps = u.steps || {}; return u; }
+function saveProg(stu, prog) {
+  var pass = num(settings().passPercent), units = prog.units || {}, done = 0, cur = '';
+  Object.keys(units).forEach(function (k) { if (units[k].post && units[k].post.best >= pass) done++; else cur = cur || k; });
+  upsert('PROG', stu.id, ["'" + stu.id, full(stu), stu.room, done, cur, num(prog.points), new Date(), JSON.stringify(prog)]);
+}
+function writeResult(stu, code, up, exAvg) {
+  var pass = num(settings().passPercent), sh = sheet('RES'), all = data('RES'), row = -1;
+  for (var i = 0; i < all.length; i++) if (sid(all[i][0]) === stu.id && sid(all[i][3]) === code) row = i + 2;
+  var ex = exAvg !== undefined && exAvg !== null ? num(exAvg) : '';
+  var vals = ["'" + stu.id, full(stu), stu.room, "'" + code, up.pre ? up.pre.p : '', up.post ? up.post.best : '', up.post ? up.post.first : '', up.post ? up.post.n : 0, ex,
+    up.post && up.post.best >= pass ? 'ผ่าน' : 'ยังไม่ผ่าน', up.cert || '', new Date()];
+  if (row > 0) sh.getRange(row, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
+}
+function applyGame(prog, g) {
+  if (!g) return;
+  prog.points = Math.max(0, Math.min(100000, parseInt(g.points, 10) || 0));
+  prog.badges = (g.badges || []).slice(0, 30).map(String);
+}
+function markDay(prog) {
+  var d = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
+  prog.days = prog.days || []; if (prog.days.indexOf(d) < 0) prog.days.push(d); if (prog.days.length > 400) prog.days = prog.days.slice(-400);
+}
+function attempt(stu, code, kind, title, score, fullScore, passed) {
+  sheet('ATT').appendRow([new Date(), "'" + stu.id, full(stu), stu.room, "'" + code, kind, title, score, fullScore, Math.round(score * 100 / fullScore), kind === 'สอบก่อนเรียน' ? 'บันทึก' : (passed ? 'ผ่าน' : 'ไม่ผ่าน')]);
+}
+function log(stu, act, detail) { sheet('LOG').appendRow([new Date(), "'" + stu.id, full(stu), stu.room, act, detail || '']); }
+function stats(code, step, items) {
+  locked(function () {
+    var sh = sheet('STAT'), all = data('STAT'), idx = {};
+    all.forEach(function (r, i) { idx[String(r[0])] = i; });
+    var col = step === 'pre' ? 4 : 6;
+    items.slice(0, 60).forEach(function (it) {
+      var key = String(it.id).slice(0, 40), i = idx[key];
+      if (i === undefined) { all.push([key, "'" + code, String(it.src || '').slice(0, 60), String(it.q || '').slice(0, 300), 0, 0, 0, 0]); i = idx[key] = all.length - 1; }
+      all[i][col] = num(all[i][col]) + 1; if (it.ok) all[i][col + 1] = num(all[i][col + 1]) + 1;
+    });
+    if (all.length) sh.getRange(2, 1, all.length, 8).setValues(all.map(function (r) { return r.slice(0, 8); }));
+  });
+}
+function issueCert(stu, type, title, score) {
+  return locked(function () {
+    var s = settings(), sh = sheet('CERT'), n = sh.getLastRow();
+    var no = (s.certPrefix || 'TGEO') + '-' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yy') + '-' + ('0000' + n).slice(-4);
+    sh.appendRow([no, new Date(), "'" + stu.id, full(stu), stu.room, type, title, score]);
+    return no;
+  });
+}
+function certInfo(v) {
+  var s = settings();
+  return { no: v[0], date: thaiDate(new Date(v[1])), name: v[3], room: v[4], type: v[5], title: v[6], score: v[7],
+    course: s.courseName, school: s.schoolName, teacher: s.teacherName, teacherPosition: s.teacherPosition,
+    director: s.directorName, directorPosition: s.directorPosition, site: s.siteUrl };
+}
+function taskFolder() {
+  var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('taskFolder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var f = DriveApp.createFolder('ใบงาน TGeo ภูมิศาสตร์กายภาพ (ไฟล์แนบของนักเรียน)');
+  pr.setProperty('taskFolder', f.getId()); return f;
+}
+function locked(fn) { var l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
+function hash(pw, salt) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8)); }
+function thaiDate(d) { var m = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']; return d.getDate() + ' ' + m[d.getMonth()] + ' ' + (d.getFullYear() + 543); }
+function fmt(d) { return d instanceof Date ? Utilities.formatDate(d, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm') : String(d || ''); }
+function mask(n) { var p = String(n).split(' '); return p[0] + (p[1] ? ' ' + p[1].charAt(0) + '.' : ''); }
+function strip(x) { return { rank: x.rank, name: x.name, room: x.room, done: x.done, pts: x.pts, me: x.me }; }
+function sid(v) { return String(v).replace(/^'/, ''); }
+function clean(s) { return String(s || '').replace(/[<>]/g, '').trim(); }
+function trim(s) { return String(s).trim(); }
+function num(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
+function bool(v) { return String(v).toUpperCase() !== 'FALSE'; }
+function clamp(v) { return Math.max(0, Math.min(100, Math.round(Number(v) || 0))); }
+function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
