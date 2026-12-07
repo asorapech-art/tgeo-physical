@@ -340,6 +340,28 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  coal: function (el) {
+    var R = [['พีต (peat)', '60', '>53', '16,800', '>75', 60, 55, 16800, 78, '#a16207', 'วัสดุเริ่มต้น ยังไม่นับเป็นถ่านหิน'],
+      ['ลิกไนต์ (lignite)', '60–71', '53–49', '23,000', '35', 66, 51, 23000, 35, '#78350f', 'brown coal อายุอ่อน (ยุคเทอร์เชียรี) — แม่เมาะ ลำปาง'],
+      ['ซับบิทูมินัส (subbituminous)', '71–77', '49–42', '29,300', '25–10', 74, 45, 29300, 18, '#57534e', 'brown coal อายุอ่อน'],
+      ['บิทูมินัส (bituminous)', '77–87', '42–29', '36,250', '8', 82, 35, 36250, 8, '#292524', 'hard coal อายุแก่ (ยุคคาร์บอนิเฟอรัส) ใช้ผลิตถ่านโค้ก'],
+      ['แอนทราไซต์ (anthracite)', '>87', '29–8', '>36,250', '<8', 92, 18, 38000, 4, '#0a0a0a', 'hard coal ดำมันวาว คุณภาพสูงสุด']];
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ฝังลึกขึ้น ร้อนขึ้น นานขึ้น → ถ่านหินเปลี่ยนไปอย่างไร</h3>' +
+      '<div id="cv" style="display:flex;align-items:center;gap:12px;margin:6px 0"><div id="cb" style="width:70px;height:56px;border-radius:14px 22px 12px 26px;box-shadow:inset -6px -6px 10px rgba(255,255,255,.25)"></div><div><b id="cn"></b><div class="small muted" id="cd"></div></div></div>' +
+      '<label>⛏️ ระดับการแปรสภาพ (coalification) <input type="range" id="cr" min="0" max="4" step="1" value="1"></label>' +
+      '<div class="small muted" style="display:flex;justify-content:space-between"><span>ตื้น/อายุน้อย</span><span>ลึก/อายุมาก</span></div><div class="o"></div>';
+    var r = $('#cr', el);
+    var bar = function (lab, txt, pct, col) { return '<div style="margin:5px 0"><div class="small" style="display:flex;justify-content:space-between"><span>' + lab + '</span><b>' + txt + '</b></div><div style="height:12px;background:#e5e7eb;border-radius:6px"><div style="height:12px;width:' + pct + '%;background:' + col + ';border-radius:6px;transition:width .4s"></div></div></div>'; };
+    var f = function () {
+      var d = R[Number(r.value)];
+      $('#cb', el).style.background = d[9]; $('#cn', el).textContent = d[0]; $('#cd', el).textContent = d[10];
+      $('.o', el).innerHTML = bar('คาร์บอน (%)', d[1], d[5], 'var(--ok)') + bar('ค่าความร้อน (kJ/kg)', d[3], d[7] / 400, '#dc2626') +
+        bar('สารระเหย (%)', d[2], d[6], '#7c3aed') + bar('ความชื้น (%)', d[4], d[8], '#0284c7') +
+        '<div class="small" style="margin-top:6px">📈 <b>เพิ่มขึ้น</b>: คาร์บอน ค่าความร้อน ความวาว ความเข้มของสี • 📉 <b>ลดลง</b>: ความชื้น สารระเหย ออกซิเจน</div>' +
+        '<div class="small muted">ข้อมูลจากตารางที่ 2.3 (Craig, Vaughan & Skinner, 1988) ตำรา น.96</div>';
+    };
+    r.oninput = f; f();
+  },
   texture: function (el) {
     var cls = function (sa, si, cl) {
       if (si + 1.5 * cl < 15) return ['ดินทราย', 'sand'];
