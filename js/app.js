@@ -158,10 +158,10 @@ function goHome() {
     (next ? '<button class="btn" style="margin-top:8px" data-unit="' + esc(next.code) + '">▶ เรียนต่อ หน่วย ' + esc(next.code) + '</button>' : '') + '</div></div></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:70px;height:70px"><b style="width:54px;height:54px;font-size:16px">Lv.' + g.level + '</b></div><div class="grow"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b> <span class="pill">🔥 ต่อเนื่องสูงสุด ' + g.streak + ' วัน</span><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
     '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '" title="' + esc(b[3]) + '"><span>' + b[1] + '</span>' + esc(b[2]) + '</div>'; }).join('') + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn-earth btn-sm" id="bMk">📝 สอบเสมือนจริง TGeo</button><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
+  $('#bMk').onclick = mockMenu; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
 }
 
 /* ---------------- unit map ---------------- */
@@ -236,6 +236,8 @@ function figHTML(u, id, opt) {
   return '<figure><div class="fig" ' + (opt && opt.inner ? '' : '') + '><img src="' + esc(f.src) + '" alt="' + esc(f.caption) + '" loading="lazy">' + (opt && opt.inner || '') + '<button class="zoombtn" data-zoom="' + esc(f.src) + '">🔍 ขยาย</button></div>' +
     '<figcaption><b>' + esc(f.caption) + '</b>' + (f.credit ? ' • ที่มา: ' + esc(f.credit) : '') + '</figcaption></figure>';
 }
+var EXIMG = { 'TGeo 2568 ข้อ 15': 'img/exam/x2568-15.webp', 'TGeo 2568 ข้อ 16': 'img/exam/x2568-16.webp', 'TGeo 2568 ข้อ 17': 'img/exam/x2568-17.webp', 'TGeo 2568 ข้อ 18': 'img/exam/x2568-18.webp', 'TGeo 2569 ข้อ 41': 'img/exam/x2569-41.webp' };
+function exImg(src) { src = String(src || '').replace('📝 ข้อสอบจริง ', ''); var f = EXIMG[src]; return f ? '<figure><div class="fig"><img src="' + f + '" alt="ภาพประกอบข้อสอบ" loading="lazy"><button class="zoombtn" data-zoom="' + f + '">🔍 ขยาย</button></div><figcaption>ภาพประกอบจากข้อสอบต้นฉบับ ' + esc(src) + '</figcaption></figure>' : ''; }
 function W(w, p, i) {
   var u = LES ? LES.u : null, L = 'กขคง', k = p + '_' + i;
   switch (w.t) {
@@ -243,7 +245,7 @@ function W(w, p, i) {
     case 'check':
       if (w.abcd) L = 'ABCD';
       var ch = LES.ans[k];
-      return '<div class="w ' + (w.tag ? 'exam' : '') + '"><span class="wtag">' + esc(w.tag || '🤔 เช็กความเข้าใจ') + '</span>' + (w.fig ? figHTML(u, w.fig) : '') + '<div class="q">' + esc(w.q) + '</div>' +
+      return '<div class="w ' + (w.tag ? 'exam' : '') + '"><span class="wtag">' + esc(w.tag || '🤔 เช็กความเข้าใจ') + '</span>' + (w.fig ? figHTML(u, w.fig) : '') + exImg(w.tag) + '<div class="q">' + esc(w.q) + '</div>' +
         w.c.map(function (c, ci) { var cls = ch === undefined ? '' : ci === w.a ? 'right' : ci === ch ? 'wrong' : 'dim';
           return '<button class="opt ' + cls + '" ' + (ch !== undefined ? 'disabled' : '') + ' data-ans="' + p + ',' + i + ',' + ci + '"><b>' + L[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') +
         (ch !== undefined ? '<div class="fb ' + (ch === w.a ? 'ok' : 'bad') + '">' + (ch === w.a ? '✔ ถูกต้อง! ' : '✘ ยังไม่ถูก คำตอบคือ ' + L[w.a] + ' “' + esc(w.c[w.a]) + '” — ') + esc(w.e || '').replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
@@ -835,7 +837,7 @@ function quizView(u, st) {
   bank = bank.map(function (q) { var real = /^TGeo/.test(q.src || ''), ord = real ? q.c.map(function (_, i) { return i; }) : shuffle(q.c.map(function (_, i) { return i; })); return { id: q.id, q: q.q, src: q.src, e: q.e, abcd: real, c: ord.map(function (i) { return q.c[i]; }), a: ord.indexOf(q.a) }; });
   QZ = { u: u, st: st, bank: bank, ans: {}, title: title };
   render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">' + (isTest ? '📝' : '✍️') + ' หน่วย ' + esc(u.code) + '</div><h2>' + esc(title) + '</h2><p class="muted">' + bank.length + ' ข้อ • ' + (st === 'pre' ? 'ทำได้ครั้งเดียว ไม่ต้องกังวลคะแนน' : 'ผ่าน ' + CFG.passPercent + '% • ทำซ้ำได้') + '</p>' +
-    bank.map(function (q, i) { return '<div class="w" id="q' + i + '"><div class="q">' + (i + 1) + '. ' + esc(q.q) + '</div>' + q.c.map(function (c, ci) { return '<button class="opt" data-q="' + i + ',' + ci + '"><b>' + (q.abcd ? 'ABCD' : 'กขคง')[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') + '</div>'; }).join('') +
+    bank.map(function (q, i) { return '<div class="w" id="q' + i + '">' + exImg(q.src) + '<div class="q">' + (i + 1) + '. ' + esc(q.q) + '</div>' + q.c.map(function (c, ci) { return '<button class="opt" data-q="' + i + ',' + ci + '"><b>' + (q.abcd ? 'ABCD' : 'กขคง')[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') + '</div>'; }).join('') +
     '<div class="navbar"><span class="small muted" id="qc">ตอบแล้ว 0/' + bank.length + '</span><button class="btn-earth" id="bSend">ส่งคำตอบ</button></div></div>');
   $('#bBack').onclick = function () { openUnit(u.code); };
   $$('[data-q]').forEach(function (b) { b.onclick = function () { var a = b.dataset.q.split(',').map(Number); QZ.ans[a[0]] = a[1]; $$('#q' + a[0] + ' .opt').forEach(function (x, j) { x.classList.toggle('sel', j === a[1]); }); $('#qc').textContent = 'ตอบแล้ว ' + Object.keys(QZ.ans).length + '/' + bank.length; }; });
@@ -866,6 +868,72 @@ function quizResult(r, items) {
   if ($('#bAgain')) $('#bAgain').onclick = function () { quizView(u, st); };
   if ($('#bC')) $('#bC').onclick = function () { certView(r.newCert); };
   if ($('#bGo')) $('#bGo').onclick = function () { var li = parseInt(st.slice(1), 10); if (li < u.lessons.length) lessonView(u, li); else quizView(u, 'post'); };
+}
+
+/* ---------------- ชุดสอบเสมือนจริง TGeo ---------------- */
+var MK = null, MOCK = null;
+function mockData() { return MOCK ? Promise.resolve(MOCK) : fetch('content/mock.json?v=' + ((window.TGEO_CONFIG || {}).version || '')).then(function (r) { return r.json(); }).then(function (d) { MOCK = d; return d; }); }
+function mockHist() { try { return JSON.parse(load('tgeo_mock_' + (ME ? ME.id : 'x')) || '[]'); } catch (e) { return []; } }
+function mockMenu() {
+  loading(true);
+  mockData().then(function (d) {
+    loading(false);
+    var by = {}; d.real.forEach(function (q) { by[q.y] = (by[q.y] || 0) + 1; });
+    var sets = [['y2567', '📘 ฉบับปี 2567', by[2567] + ' ข้อ เรียงตามเลขข้อ'], ['y2568', '📗 ฉบับปี 2568', by[2568] + ' ข้อ เรียงตามเลขข้อ'], ['y2569', '📙 ฉบับปี 2569', by[2569] + ' ข้อ เรียงตามเลขข้อ'],
+      ['mix60', '🎲 รวมมิตร 60 ข้อ', 'สุ่มจากข้อสอบจริงทั้ง ' + d.real.length + ' ข้อ ทุกหน่วย'], ['para40', '🔁 ข้อสอบคู่ขนาน 40 ข้อ', 'สุ่มจากข้อคู่ขนาน ' + d.para.length + ' ข้อ (ไม่ใช่ข้อสอบจริง)']];
+    var h = mockHist().slice(-8).reverse();
+    render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>📝 สอบเสมือนจริง TGeo</h2><p class="muted">ข้อสอบจริงส่วนภูมิศาสตร์กายภาพ ปี 2567–2569 ที่ตรงกับตำรา ' + d.real.length + ' ข้อ เฉลยตรงฉบับตรวจทาน • จบแล้ววิเคราะห์ว่าอ่อนหน่วยใด</p>' +
+      '<label class="small">⏱️ เวลาต่อข้อ <select id="mkT" style="width:auto"><option value="60">1 นาที</option><option value="72" selected>1.2 นาที</option><option value="90">1.5 นาที</option><option value="0">ไม่จับเวลา</option></select></label>' +
+      '<div style="display:grid;gap:8px;margin-top:10px">' + sets.map(function (x) { return '<button class="unit open" data-mk="' + x[0] + '"><div class="t">' + x[1] + '</div><div class="code">' + esc(x[2]) + '</div></button>'; }).join('') + '</div>' +
+      '<p class="small muted" style="margin-top:10px">⚖️ ข้อสอบ TGeo เป็นลิขสิทธิ์ของมูลนิธิ สอวน. ใช้เพื่อการฝึกฝนเท่านั้น • ผลสอบเก็บในเครื่องนี้ ไม่ส่งเข้าระบบคะแนน</p></div>' +
+      (h.length ? '<div class="card"><h3>ประวัติการสอบ (เครื่องนี้)</h3>' + h.map(function (r) { return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span>' + esc(r.t) + '<br><span class="muted">' + esc(r.at) + '</span></span><b>' + r.s + '/' + r.f + ' (' + Math.round(r.s * 100 / r.f) + '%)</b></div>'; }).join('') + '</div>' : ''));
+    $('#bBack').onclick = goHome;
+    $$('[data-mk]').forEach(function (b) { b.onclick = function () { mockStart(b.dataset.mk, +$('#mkT').value); }; });
+  }).catch(function () { loading(false); toast('โหลดข้อสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); });
+}
+function mockStart(set, per) {
+  var d = MOCK, bank, title;
+  if (set.charAt(0) === 'y') { var y = +set.slice(1); bank = d.real.filter(function (q) { return q.y === y; }); title = 'ฉบับปี ' + y; }
+  else if (set === 'mix60') { bank = shuffle(d.real).slice(0, 60); title = 'รวมมิตร 60 ข้อ'; }
+  else { bank = shuffle(d.para).slice(0, 40).map(function (q) { var o = shuffle(q.c.map(function (_, i) { return i; })); return { u: q.u, q: q.q, c: o.map(function (i) { return q.c[i]; }), a: o.indexOf(q.a), e: q.e }; }); title = 'ข้อสอบคู่ขนาน 40 ข้อ'; }
+  MK = { set: set, title: title, bank: bank, ans: {}, t0: Date.now(), limit: per ? per * bank.length : 0, timer: null, done: false };
+  render('<div class="card" style="position:sticky;top:0;z-index:5;padding:10px 14px"><div class="row" style="justify-content:space-between"><b class="mitr">📝 ' + esc(title) + '</b><b id="mkClock" class="mitr"></b></div><div class="bar" style="margin-top:6px"><i id="mkBar" style="width:0%"></i></div><small class="muted" id="mkCnt">ตอบแล้ว 0/' + bank.length + '</small></div>' +
+    '<div class="card">' + bank.map(function (q, i) { var real = !!q.s; return '<div class="w" id="m' + i + '">' + (real ? exImg(q.s) : '') + '<div class="q">' + (i + 1) + '. ' + esc(q.q) + '</div>' + q.c.map(function (c, ci) { return '<button class="opt" data-m="' + i + ',' + ci + '"><b>' + (real ? 'ABCD' : 'กขคง')[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') + '</div>'; }).join('') +
+    '<div class="navbar"><button class="btn-ghost" id="mkQuit">ออก</button><button class="btn-earth" id="mkSend">ส่งคำตอบ</button></div></div>');
+  hydrate();
+  $$('[data-m]').forEach(function (b) { b.onclick = function () { if (MK.done) return; var a = b.dataset.m.split(',').map(Number); MK.ans[a[0]] = a[1]; $$('#m' + a[0] + ' .opt').forEach(function (x, j) { x.classList.toggle('sel', j === a[1]); }); var n = Object.keys(MK.ans).length; $('#mkCnt').textContent = 'ตอบแล้ว ' + n + '/' + MK.bank.length; $('#mkBar').style.width = Math.round(n * 100 / MK.bank.length) + '%'; }; });
+  $('#mkSend').onclick = function () { var n = MK.bank.length - Object.keys(MK.ans).length; if (n && !this.dataset.sure) { this.dataset.sure = 1; this.textContent = 'ยังเหลือ ' + n + ' ข้อ แตะอีกครั้งเพื่อส่ง'; return; } mockEnd(false); };
+  $('#mkQuit').onclick = function () { if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = 'แตะอีกครั้งเพื่อออก (ไม่บันทึก)'; return; } clearInterval(MK.timer); MK.done = true; mockMenu(); };
+  var tick = function () {
+    if (!$('#mkClock')) { clearInterval(MK.timer); return; }
+    var used = Math.floor((Date.now() - MK.t0) / 1000), left = MK.limit - used, t = MK.limit ? left : used;
+    $('#mkClock').textContent = (MK.limit ? '⏳ ' : '⏱️ ') + Math.floor(Math.max(0, t) / 60) + ':' + ('0' + Math.max(0, t) % 60).slice(-2);
+    if (MK.limit && left <= 60) $('#mkClock').style.color = 'var(--earth)';
+    if (MK.limit && left <= 0) { toast('หมดเวลา ส่งคำตอบอัตโนมัติ'); mockEnd(true); }
+  };
+  MK.timer = setInterval(tick, 1000); tick();
+}
+function mockEnd(timeout) {
+  clearInterval(MK.timer); MK.done = true;
+  var d = MOCK, n = MK.bank.length, sc = 0, per = {}, used = Math.round((Date.now() - MK.t0) / 1000);
+  MK.bank.forEach(function (q, i) { var ok = MK.ans[i] === q.a; if (ok) sc++; var p = per[q.u] = per[q.u] || [0, 0]; p[1]++; if (ok) p[0]++; });
+  var h = mockHist(); h.push({ t: MK.title, s: sc, f: n, at: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) }); store('tgeo_mock_' + (ME ? ME.id : 'x'), JSON.stringify(h.slice(-30)));
+  var units = Object.keys(per).sort(function (a, b) { var x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; });
+  var weak = units.filter(function (u) { return per[u][1] >= 2; }).sort(function (a, b) { return per[a][0] / per[a][1] - per[b][0] / per[b][1]; }).slice(0, 3);
+  var pct = Math.round(sc * 100 / n), L = 'กขคง';
+  var rows = units.map(function (u) { var p = per[u], r = Math.round(p[0] * 100 / p[1]), c = r >= 70 ? 'var(--ok)' : r >= 50 ? '#d97706' : 'var(--earth)';
+    return '<div style="margin:6px 0"><div class="row small" style="justify-content:space-between"><span><b>' + esc(u) + '</b> ' + esc(d.units[u] || '') + '</span><b style="color:' + c + '">' + p[0] + '/' + p[1] + '</b></div><div class="bar"><i style="width:' + r + '%;background:' + c + '"></i></div></div>'; }).join('');
+  var rev = MK.bank.map(function (q, i) { var ch = MK.ans[i], ok = ch === q.a, real = !!q.s;
+    return '<div class="w" data-ok="' + (ok ? 1 : 0) + '">' + (real ? exImg(q.s) : '') + '<div class="q">' + (i + 1) + '. ' + esc(q.q) + ' <span class="pill">' + esc(real ? q.s.replace('TGeo ', '') : 'คู่ขนาน') + ' • หน่วย ' + esc(q.u) + '</span></div>' + q.c.map(function (c, ci) { return '<div class="opt ' + (ci === q.a ? 'right' : ci === ch ? 'wrong' : 'dim') + '"><b>' + (real ? 'ABCD' : L)[ci] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (q.e ? '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + esc(q.e).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('');
+  render('<div class="card center"><div class="muted mitr">📝 ' + esc(MK.title) + (timeout ? ' • หมดเวลา' : '') + '</div><div class="score">' + sc + '/' + n + '</div><div class="mitr" style="font-size:22px">' + pct + '%</div><p class="muted">ใช้เวลา ' + Math.floor(used / 60) + ' นาที ' + used % 60 + ' วินาที • ' + (pct >= 70 ? '🎉 ยอดเยี่ยม พร้อมสอบ' : pct >= 50 ? '💪 ใกล้แล้ว ทบทวนหน่วยที่อ่อน' : '📚 ทบทวนหน่วยที่อ่อนแล้วลองใหม่') + '</p>' +
+    (weak.length ? '<div class="small"><b>ควรทบทวน:</b> ' + weak.map(function (u) { return '<button class="btn-ghost btn-sm" data-unit="' + esc(u) + '">หน่วย ' + esc(u) + '</button>'; }).join(' ') + '</div>' : '') +
+    '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="mkAgain">🔄 สอบชุดใหม่</button><button class="btn-ghost" id="mkHome">หน้าหลัก</button></div></div>' +
+    '<div class="card"><h3>📊 คะแนนรายหน่วย</h3>' + rows + '</div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">เฉลยและคำอธิบาย</h3><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mkWrong" style="width:auto"> เฉพาะข้อที่ผิด</label></div>' + rev + '</div>');
+  if (pct >= 70) cheer();
+  $('#mkAgain').onclick = mockMenu; $('#mkHome').onclick = goHome;
+  $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
+  $('#mkWrong').onchange = function () { var on = this.checked; $$('[data-ok]').forEach(function (w) { w.style.display = on && w.dataset.ok === '1' ? 'none' : ''; }); };
 }
 
 /* ---------------- tasks / certs / leaderboard ---------------- */
