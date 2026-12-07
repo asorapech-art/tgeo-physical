@@ -158,10 +158,10 @@ function goHome() {
     (next ? '<button class="btn" style="margin-top:8px" data-unit="' + esc(next.code) + '">▶ เรียนต่อ หน่วย ' + esc(next.code) + '</button>' : '') + '</div></div></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:70px;height:70px"><b style="width:54px;height:54px;font-size:16px">Lv.' + g.level + '</b></div><div class="grow"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b> <span class="pill">🔥 ต่อเนื่องสูงสุด ' + g.streak + ' วัน</span><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
     '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '" title="' + esc(b[3]) + '"><span>' + b[1] + '</span>' + esc(b[2]) + '</div>'; }).join('') + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn-earth btn-sm" id="bMk">📝 สอบเสมือนจริง TGeo</button><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn-earth btn-sm" id="bMk">📝 สอบเสมือนจริง TGeo</button><button class="btn-earth btn-sm" id="bBk">🔁 คลังข้อที่ผิด' + (function () { var b = bankStats(); return b.due ? ' <span class="pill" style="background:#fff;color:var(--earth)">' + b.due + '</span>' : b.total ? ' (' + b.total + ')' : ''; })() + '</button><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  $('#bMk').onclick = mockMenu; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
+  $('#bMk').onclick = mockMenu; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
 }
 
 /* ---------------- unit map ---------------- */
@@ -304,6 +304,7 @@ function answer(p, i, ci) {
   var k = p + '_' + i; if (LES.ans[k] !== undefined) return; LES.ans[k] = ci;
   var w = LES.L.pages[p].w[i]; $('#w' + i).innerHTML = W(w, p, i); hydrate();
   if (ci === w.a) cheer(); refreshNav();
+  if (!LES.teacher) bankMark({ q: w.q, c: w.c, a: w.a, e: w.e, src: (w.tag || '').indexOf('ข้อสอบจริง') >= 0 ? w.tag.replace('📝 ข้อสอบจริง ', '') : '', u: LES.u.code }, ci === w.a);
 }
 function labelWidget(el, w) {
   var placed = {}, sel = null;
@@ -847,6 +848,7 @@ function sendQuiz() {
   var n = QZ.bank.length, a = Object.keys(QZ.ans).length;
   if (a < n && !$('#bSend').dataset.sure) { $('#bSend').dataset.sure = 1; $('#bSend').textContent = 'ยังเหลือ ' + (n - a) + ' ข้อ แตะอีกครั้งเพื่อส่ง'; return; }
   var score = 0, items = QZ.bank.map(function (q, i) { var ok = QZ.ans[i] === q.a; if (ok) score++; return { id: q.id, q: q.q, src: q.src, ok: ok }; });
+  QZ.bank.forEach(function (q, i) { if (QZ.ans[i] !== undefined) bankMark({ q: q.q, c: q.c, a: q.a, e: q.e, src: /^TGeo/.test(q.src || '') ? q.src : '', u: QZ.u.code }, QZ.ans[i] === q.a); });
   var u = QZ.u, st = QZ.st, p = up(u.code);
   var exs = u.lessons.map(function (_, i) { var r = (p.steps || {})['L' + (i + 1) + 'E']; return r ? r.best || 0 : 0; });
   if (/E$/.test(st)) { var li = parseInt(st.slice(1), 10) - 1; exs[li] = Math.max(exs[li], Math.round(score * 100 / n)); }
@@ -917,6 +919,7 @@ function mockEnd(timeout) {
   clearInterval(MK.timer); MK.done = true;
   var d = MOCK, n = MK.bank.length, sc = 0, per = {}, used = Math.round((Date.now() - MK.t0) / 1000);
   MK.bank.forEach(function (q, i) { var ok = MK.ans[i] === q.a; if (ok) sc++; var p = per[q.u] = per[q.u] || [0, 0]; p[1]++; if (ok) p[0]++; });
+  MK.bank.forEach(function (q, i) { if (MK.ans[i] !== undefined) bankMark({ q: q.q, c: q.c, a: q.a, e: q.e, src: q.s || '', u: q.u }, MK.ans[i] === q.a); });
   var h = mockHist(); h.push({ t: MK.title, s: sc, f: n, at: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) }); store('tgeo_mock_' + (ME ? ME.id : 'x'), JSON.stringify(h.slice(-30)));
   var units = Object.keys(per).sort(function (a, b) { var x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; });
   var weak = units.filter(function (u) { return per[u][1] >= 2; }).sort(function (a, b) { return per[a][0] / per[a][1] - per[b][0] / per[b][1]; }).slice(0, 3);
@@ -934,6 +937,78 @@ function mockEnd(timeout) {
   $('#mkAgain').onclick = mockMenu; $('#mkHome').onclick = goHome;
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
   $('#mkWrong').onchange = function () { var on = this.checked; $$('[data-ok]').forEach(function (w) { w.style.display = on && w.dataset.ok === '1' ? 'none' : ''; }); };
+}
+
+/* ---------------- คลังข้อที่ทำผิด (ทบทวนเป็นช่วง) ---------------- */
+var DAY = 86400000, GAP = [0, DAY, 3 * DAY];
+function bankKey() { return 'tgeo_bank_' + (ME ? ME.id : 'x'); }
+function bankGet() { try { var b = JSON.parse(load(bankKey()) || 'null'); return b && b.items ? b : { items: {}, mastered: 0, log: [] }; } catch (e) { return { items: {}, mastered: 0, log: [] }; } }
+function bankPut(b) { var ks = Object.keys(b.items); if (ks.length > 400) ks.sort(function (x, y) { return b.items[x].add - b.items[y].add; }).slice(0, ks.length - 400).forEach(function (k) { delete b.items[k]; }); store(bankKey(), JSON.stringify(b)); }
+function bankId(q) { if (q.src) return q.src; var h = 0, t = q.q + '|' + q.c.slice().sort().join('|'); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); }
+/** บันทึกผลการตอบ: ผิด → เข้าคลัง (ถึงกำหนดทันที) • ถูก (ถ้าอยู่ในคลัง) → นับต่อเนื่อง ครบ 2 ครั้งติดออกจากคลัง */
+function bankMark(q, ok) {
+  if (!ME || !q || !q.c || q.c.length < 2) return;
+  var b = bankGet(), id = bankId(q), it = b.items[id], now = Date.now();
+  if (!ok) {
+    if (!it) { var ans = q.c[q.a]; it = b.items[id] = { q: q.q, c: q.c.slice(), a: q.a, ans: ans, e: q.e || '', src: q.src || '', u: q.u || '', add: now, miss: 0 }; }
+    it.st = 0; it.due = now; it.miss = (it.miss || 0) + 1; it.last = now;
+  } else if (it) {
+    it.st = (it.st || 0) + 1; it.last = now;
+    if (it.st >= 2) { delete b.items[id]; b.mastered = (b.mastered || 0) + 1; } else it.due = now + GAP[it.st];
+  } else return;
+  bankPut(b);
+}
+function bankStats() { var b = bankGet(), now = Date.now(), ks = Object.keys(b.items); return { total: ks.length, due: ks.filter(function (k) { return b.items[k].due <= now; }).length, mastered: b.mastered || 0 }; }
+function bankView() {
+  var b = bankGet(), now = Date.now(), ks = Object.keys(b.items), st = bankStats(), byU = {};
+  ks.forEach(function (k) { var it = b.items[k], u = it.u || '-'; (byU[u] = byU[u] || []).push(it); });
+  var units = Object.keys(byU).sort(function (a, c) { var x = a.split('.').map(Number), y = c.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; });
+  var next = ks.map(function (k) { return b.items[k].due; }).filter(function (d) { return d > now; }).sort()[0];
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🔁 คลังข้อที่ทำผิด</h2><p class="muted small">ข้อที่ตอบผิดจากบทเรียน แบบทดสอบ และสอบเสมือนจริงจะเข้าคลังอัตโนมัติ • ตอบถูก 1 ครั้ง → กลับมาอีกใน 1 วัน • ถูกติดกัน 2 ครั้ง → ออกจากคลัง ✅</p>' +
+    '<div class="row" style="gap:8px;margin:8px 0">' + stat('ถึงกำหนดทบทวน', st.due, 'var(--earth)') + stat('อยู่ในคลัง', st.total) + stat('พิชิตแล้ว', st.mastered, 'var(--ok)') + '</div>' +
+    (st.total ? '<div class="row"><button class="btn-earth" id="bkDue" ' + (st.due ? '' : 'disabled') + '>▶ ทบทวนที่ถึงกำหนด (' + st.due + ')</button><button class="btn-ghost" id="bkAll">ทบทวนทั้งหมด (' + st.total + ')</button></div>' + (!st.due && next ? '<p class="small muted">ข้อถัดไปถึงกำหนด ' + new Date(next).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) + '</p>' : '') : '<p>🎉 ยังไม่มีข้อที่ผิดค้างอยู่ — ลองทำ <button class="btn-ghost btn-sm" id="bkMock">📝 สอบเสมือนจริง</button></p>') +
+    '<p class="small muted">ข้อมูลคลังเก็บในเครื่องนี้ (เบราว์เซอร์นี้)</p></div>' +
+    (units.length ? '<div class="card"><h3>แยกตามหน่วย</h3>' + units.map(function (u) { var L = byU[u], d = L.filter(function (x) { return x.due <= now; }).length;
+      return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>หน่วย ' + esc(u) + '</b> ' + L.length + ' ข้อ' + (d ? ' • ถึงกำหนด ' + d : '') + '</span><button class="btn-ghost btn-sm" data-bku="' + esc(u) + '">ทบทวน</button></div>'; }).join('') + '</div>' : ''));
+  $('#bBack').onclick = goHome;
+  if ($('#bkMock')) $('#bkMock').onclick = mockMenu;
+  if ($('#bkDue')) $('#bkDue').onclick = function () { bankRun(ks.filter(function (k) { return b.items[k].due <= now; })); };
+  if ($('#bkAll')) $('#bkAll').onclick = function () { bankRun(ks); };
+  $$('[data-bku]').forEach(function (x) { x.onclick = function () { bankRun(ks.filter(function (k) { return (b.items[k].u || '-') === x.dataset.bku; })); }; });
+}
+var BR = null;
+function bankRun(keys) {
+  var b = bankGet();
+  keys = shuffle(keys.filter(function (k) { return b.items[k]; })).slice(0, 20);
+  if (!keys.length) return bankView();
+  BR = { keys: keys, i: 0, ok: 0, n: 0 }; bankCard();
+}
+function bankCard() {
+  var b = bankGet(), k = BR.keys[BR.i], it = b.items[k];
+  if (!it) { BR.i++; return BR.i < BR.keys.length ? bankCard() : bankEnd(); }
+  var real = !!it.src, ord = real ? it.c.map(function (_, i) { return i; }) : shuffle(it.c.map(function (_, i) { return i; }));
+  var c = ord.map(function (i) { return it.c[i]; }), a = ord.indexOf(it.a), L = real ? 'ABCD' : 'กขคง';
+  render('<div class="card"><div class="row" style="justify-content:space-between"><b class="mitr">🔁 ทบทวน ' + (BR.i + 1) + '/' + BR.keys.length + '</b><button class="btn-ghost btn-sm" id="bkStop">หยุด</button></div><div class="bar" style="margin-top:6px"><i style="width:' + Math.round(BR.i * 100 / BR.keys.length) + '%"></i></div></div>' +
+    '<div class="card"><div class="w">' + (real ? exImg(it.src) : '') + '<div class="small muted">' + (real ? '📝 ' + esc(it.src) + ' • ' : '') + 'หน่วย ' + esc(it.u) + ' • ผิดมาแล้ว ' + (it.miss || 1) + ' ครั้ง' + (it.st ? ' • ถูกติดกัน ' + it.st + '/2' : '') + '</div><div class="q">' + esc(it.q) + '</div>' +
+    c.map(function (x, ci) { return '<button class="opt" data-bk="' + ci + '"><b>' + L[ci] + '</b><span>' + esc(x) + '</span></button>'; }).join('') + '<div id="bkFb"></div></div></div>');
+  hydrate();
+  $('#bkStop').onclick = bankEnd;
+  $$('[data-bk]').forEach(function (btn) { btn.onclick = function () {
+    var ci = +btn.dataset.bk, ok = ci === a;
+    $$('[data-bk]').forEach(function (x, j) { x.disabled = true; x.classList.add(j === a ? 'right' : j === ci ? 'wrong' : 'dim'); });
+    bankMark({ q: it.q, c: it.c, a: it.a, e: it.e, src: it.src, u: it.u }, ok); BR.n++; if (ok) { BR.ok++; cheer(); }
+    var left = bankGet().items[k];
+    $('#bkFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? (left ? '✔ ถูกต้อง! กลับมาทวนอีกครั้งพรุ่งนี้' : '✔ ถูกต้อง 2 ครั้งติด — พิชิตข้อนี้แล้ว 🏆') : '✘ คำตอบคือ ' + L[a] + ' “' + esc(c[a]) + '” — กลับมาทวนอีกครั้งในรอบนี้') + (it.e ? '<br>' + esc(it.e).replace(/\n/g, '<br>') : '') + '</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="bkNext">' + (BR.i + 1 < BR.keys.length ? 'ข้อต่อไป ▶' : 'สรุปผล') + '</button></div>';
+    if (!ok && BR.keys.length < 30) BR.keys.push(k);
+    $('#bkNext').onclick = function () { BR.i++; BR.i < BR.keys.length ? bankCard() : bankEnd(); };
+    $('#bkNext').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }; });
+}
+function bankEnd() {
+  var st = bankStats(), n = BR.n;
+  render('<div class="card center"><h2>สรุปการทบทวน</h2><div class="score">' + BR.ok + '</div><p class="muted">ตอบถูกในรอบนี้ (จาก ' + n + ' ครั้งที่ตอบ)</p><div class="row" style="justify-content:center;gap:8px">' + stat('ยังถึงกำหนด', st.due, 'var(--earth)') + stat('อยู่ในคลัง', st.total) + stat('พิชิตแล้ว', st.mastered, 'var(--ok)') + '</div>' +
+    '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="bkBack">กลับคลัง</button><button class="btn-ghost" id="bkHome">หน้าหลัก</button></div></div>');
+  $('#bkBack').onclick = bankView; $('#bkHome').onclick = goHome;
 }
 
 /* ---------------- tasks / certs / leaderboard ---------------- */
