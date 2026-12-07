@@ -341,6 +341,27 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  sdg: function (el) {
+    var A = [
+      ['⚫ สร้างโรงไฟฟ้าถ่านหินใหม่', 3, 1, -3, 'ขัด SDG 7, 13'], ['☀️ โซลาร์ฟาร์มชุมชน', 1, 1, 2, 'SDG 7, 13'],
+      ['💧 ระบบบำบัดน้ำเสียชุมชน', -1, 2, 2, 'SDG 6'], ['🌱 ปลูกป่าชายเลน + ประมงพื้นบ้าน', 1, 1, 2, 'SDG 14, 13'],
+      ['🌽 ถางป่าปลูกพืชเชิงเดี่ยว', 2, 0, -3, 'ขัด SDG 15'], ['🚫 ห้ามชาวบ้านเข้าป่าทั้งหมด', -1, -2, 2, 'SDG 15 แต่ขัดมิติสังคม'],
+      ['🏷️ โรงงานทำ ISO 14001 + ฉลากเขียว', 1, 0, 1, 'มาตรการสมัครใจ'], ['🏝️ รับนักท่องเที่ยวเกินขีดรองรับ', 2, -1, -2, 'เกิน carrying capacity']
+    ];
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ตาชั่ง 3 มิติของการพัฒนาที่ยั่งยืน</h3><p class="small">เลือกโครงการให้เมืองของคุณ แล้วดูว่าเศรษฐกิจ สังคม และสิ่งแวดล้อมสมดุลหรือไม่</p><div class="ac" style="display:grid;gap:4px"></div><div class="o"></div>';
+    $('.ac', el).innerHTML = A.map(function (a, i) { return '<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-i="' + i + '" style="width:auto;flex-shrink:0"> ' + a[0] + '</label>'; }).join('');
+    var bar = function (n, v, c) { var w = Math.min(50, Math.abs(v) * 10); return '<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="width:98px;white-space:nowrap" class="small">' + n + '</span><div style="flex:1;height:12px;background:#e5e7eb;border-radius:6px;position:relative"><div style="position:absolute;top:0;height:12px;border-radius:6px;background:' + (v < 0 ? '#dc2626' : c) + ';' + (v < 0 ? 'right:50%' : 'left:50%') + ';width:' + w + '%"></div><div style="position:absolute;left:50%;top:-2px;width:2px;height:16px;background:#64748b"></div></div><b style="width:28px;text-align:right">' + (v > 0 ? '+' : '') + v + '</b></div>'; };
+    var f = function () {
+      var e = 0, so = 0, en = 0, g = [];
+      $$('[data-i]', el).forEach(function (c) { if (c.checked) { var a = A[+c.dataset.i]; e += a[1]; so += a[2]; en += a[3]; g.push(a[0].split(' ').slice(1).join(' ') + ' → ' + a[4]); } });
+      var v, col;
+      if (!g.length) { v = 'เลือกโครงการอย่างน้อย 1 อย่าง'; col = '#94a3b8'; }
+      else if (e > 0 && so > 0 && en > 0) { v = '🌍 สมดุล — ยั่งยืนทั้ง 3 มิติ ตอบสนองคนรุ่นนี้โดยไม่ลดโอกาสคนรุ่นต่อไป'; col = '#16a34a'; }
+      else { var m = Math.min(e, so, en); v = '⚖️ ไม่สมดุล — มิติ' + (m === en ? 'สิ่งแวดล้อม' : m === so ? 'สังคม' : 'เศรษฐกิจ') + 'อ่อนที่สุด ลองเลือกโครงการชดเชย'; col = '#d97706'; }
+      $('.o', el).innerHTML = '<div class="w" style="border-left:6px solid ' + col + '">' + bar('💰 เศรษฐกิจ', e, '#2563eb') + bar('👥 สังคม', so, '#9333ea') + bar('🌿 สิ่งแวดล้อม', en, '#16a34a') + '<b>' + v + '</b>' + (g.length ? '<ul class="small">' + g.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '') + '</div><div class="small muted">คะแนนเป็นค่าสมมติเพื่อการเรียนรู้ • หลักการจากตำรา น.213: รักษาสมดุล 3 มิติ ศึกษาประกอบ SDG 6, 7, 13, 14, 15</div>';
+    };
+    $$('input', el).forEach(function (i) { i.onchange = f; }); f();
+  },
   water: function (el) {
     el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>โรงบำบัดน้ำเสียและอุณหภูมิน้ำ</h3>' +
       '<label>🏭 บีโอดีน้ำเสียดิบ <b class="b0"></b> มก./ล.<input type="range" class="r1" min="50" max="400" step="10" value="200"></label>' +
