@@ -43,9 +43,12 @@ var DEFAULTS = [
   ['openRegister', 'TRUE', 'TRUE = เปิดลงทะเบียน'],
   ['adminPassword', 'admin1234', 'รหัสหน้าครู'],
   ['siteUrl', '', 'ลิงก์ GitHub Pages'],
-  ['certPrefix', 'TGEO', 'อักษรนำหน้าเลขเกียรติบัตร']
+  ['certPrefix', 'TGEO', 'อักษรนำหน้าเลขเกียรติบัตร'],
+  ['serverGrade', 'TRUE', 'TRUE = สุ่มและตรวจแบบทดสอบก่อน/หลังเรียนที่เซิร์ฟเวอร์ (กันแก้คะแนน)'],
+  ['minSecPerItem', 4, 'วินาทีต่อข้อขั้นต่ำ ถ้าทำเร็วกว่านี้จะบันทึกคะแนนแต่ไม่ออกเกียรติบัตร']
 ];
 var TTL = 21600;
+var SITE = 'https://asorapech-art.github.io/tgeo-physical/';
 
 /* ============ Web app ============ */
 function doGet(e) {
@@ -168,40 +171,45 @@ var API = {
     return { progress: prog };
   },
 
-  /** ส่งผลแบบทดสอบ (ตรวจคะแนนที่เบราว์เซอร์) */
+  /** ส่งผลแบบฝึกหัด (ตรวจที่เบราว์เซอร์) — แบบทดสอบก่อน/หลังเรียนใช้ quizStart/quizSubmit */
   quiz: function (p) {
-    var stu = auth(p.token), u = unitOpen(p.unit), st = String(p.step), s = settings();
+    var stu = auth(p.token), u = unitOpen(p.unit), st = String(p.step);
     if (!(st === 'pre' || st === 'post' || /^L\d+E$/.test(st))) throw new Error('ขั้นตอนไม่ถูกต้อง');
+    if ((st === 'pre' || st === 'post') && bool(settings().serverGrade)) throw new Error('ระบบสอบปรับปรุงใหม่ กรุณารีเฟรชหน้าเว็บแล้วเริ่มแบบทดสอบอีกครั้ง');
     var full = Math.max(1, parseInt(p.full, 10) || 0), score = Math.max(0, Math.min(full, parseInt(p.score, 10) || 0));
-    var pct = Math.round(score * 100 / full), pass = num(s.passPercent);
-    var prog = loadProg(stu.id), up = unitProg(prog, u.code), res = { percent: pct, score: score, full: full };
-    markDay(prog);
-    if (st === 'pre') {
-      if (up.pre) throw new Error('ทำแบบทดสอบก่อนเรียนหน่วยนี้แล้ว (ทำได้ครั้งเดียว)');
-      up.pre = { s: score, f: full, p: pct, at: Date.now() };
-      attempt(stu, u.code, 'สอบก่อนเรียน', 'ก่อนเรียน ' + u.code, score, full, true);
-      res.passed = true;
-    } else {
-      var key = st === 'post' ? 'post' : st;
-      var rec = (st === 'post' ? up.post : up.steps[st]) || { best: 0, n: 0 };
-      rec.n = (rec.n || 0) + 1;
-      if (rec.first === undefined) rec.first = pct;
-      if (pct >= (rec.best || 0)) { rec.best = pct; rec.s = score; rec.f = full; }
-      rec.at = Date.now();
-      if (st === 'post') up.post = rec; else up.steps[st] = rec;
-      res.passed = pct >= pass; res.best = rec.best; res.attempts = rec.n;
-      attempt(stu, u.code, st === 'post' ? 'สอบหลังเรียน' : 'แบบฝึก', (p.title || key) + ' ' + u.code, score, full, res.passed);
-      if (st === 'post' && rec.best >= pass && !up.cert) {
-        up.cert = issueCert(stu, 'หน่วยการเรียนรู้', 'หน่วย ' + u.code + ' ' + u.title, rec.best);
-        res.newCert = up.cert;
-        log(stu, 'รับเกียรติบัตร', u.code + ' ' + up.cert);
-      }
-    }
-    if ((st === 'pre' || st === 'post') && p.items && p.items.length) stats(u.code, st, p.items);
-    applyGame(prog, p.game);
-    saveProg(stu, prog);
-    writeResult(stu, u.code, up, p.exerciseAvg);
-    res.progress = prog;
+    return record(stu, u, st, score, full, p.items, p.exerciseAvg, p.game, p.title, false);
+  },
+
+  /** สุ่มแบบทดสอบก่อน/หลังเรียนที่เซิร์ฟเวอร์ ส่งเฉพาะโจทย์และตัวเลือก (ไม่ส่งเฉลย) */
+  quizStart: function (p) {
+    var stu = auth(p.token), u = unitOpen(p.unit), st = String(p.step);
+    if (st !== 'pre' && st !== 'post') throw new Error('ขั้นตอนไม่ถูกต้อง');
+    var up = unitProg(loadProg(stu.id), u.code);
+    if (st === 'pre' && up.pre) throw new Error('ทำแบบทดสอบก่อนเรียนหน่วยนี้แล้ว (ทำได้ครั้งเดียว)');
+    var bank = unitTest(u.code), n = Math.min(num(settings().testCount) || 20, bank.length);
+    var items = [], key = [];
+    shuffleArr(range(bank.length)).slice(0, n).forEach(function (i) {
+      var q = bank[i], real = /^TGeo/.test(String(q[3] || '')), ord = range(q[1].length);
+      if (!real) ord = shuffleArr(ord);
+      items.push({ q: q[0], c: ord.map(function (j) { return q[1][j]; }), src: q[3] || '', abcd: real });
+      key.push({ a: ord.indexOf(q[2]), e: String(q[4] || '').slice(0, 1500), id: u.code + '-T' + i, q: String(q[0]).slice(0, 300), src: String(q[3] || '') });
+    });
+    var id = Utilities.getUuid();
+    CacheService.getScriptCache().put('qa_' + id, JSON.stringify({ stu: stu.id, unit: u.code, st: st, t0: Date.now(), key: key }), 7200);
+    return { attempt: id, items: items };
+  },
+  /** ตรวจคำตอบที่เซิร์ฟเวอร์ (ใช้ได้ครั้งเดียวต่อชุด) */
+  quizSubmit: function (p) {
+    var stu = auth(p.token), c = CacheService.getScriptCache(), raw = c.get('qa_' + p.attempt);
+    if (!raw) throw new Error('ชุดข้อสอบนี้หมดอายุหรือส่งไปแล้ว กรุณาเริ่มทำใหม่');
+    var A = JSON.parse(raw);
+    if (A.stu !== stu.id) throw new Error('ชุดข้อสอบไม่ตรงกับผู้ใช้');
+    c.remove('qa_' + p.attempt);
+    var ans = p.answers || [], score = 0, items = [], review = [];
+    A.key.forEach(function (k, i) { var ok = Number(ans[i]) === k.a && ans[i] !== null && ans[i] !== undefined; if (ok) score++; items.push({ id: k.id, q: k.q, src: k.src, ok: ok }); review.push({ a: k.a, e: k.e }); });
+    var secs = Math.round((Date.now() - A.t0) / 1000), fast = secs < A.key.length * num(settings().minSecPerItem);
+    var res = record(stu, unitOpen(A.unit), A.st, score, A.key.length, items, p.exerciseAvg, p.game, '', fast);
+    res.review = review; res.seconds = secs; res.fast = fast;
     return res;
   },
 
@@ -274,6 +282,92 @@ var API = {
     Object.keys(p.miss || {}).slice(0, 300).forEach(function (k) { miss[String(k).slice(0, 24)] = num(p.miss[k]); });
     prog.bank = { total: num(p.total), due: num(p.due), mastered: num(p.mastered), byUnit: by, miss: miss, at: Date.now() };
     saveProg(stu, prog);
+    return true;
+  },
+
+  /* ---------- ติวสด (live quiz) ---------- */
+  /** ครูสร้างห้อง: source = รหัสหน่วย หรือ real / y2567 / y2568 / y2569 */
+  liveCreate: function (p) {
+    admin(p.token);
+    var src = String(p.source || 'real'), n = Math.max(3, Math.min(30, parseInt(p.n, 10) || 10)), sec = Math.max(10, Math.min(90, parseInt(p.sec, 10) || 20)), pool;
+    if (/^\d+\.\d+$/.test(src)) pool = unitTest(src).map(function (q) { return { q: q[0], c: q[1], a: q[2], src: String(q[3] || ''), u: src }; });
+    else { var m = fetchJSON('content/mock.json'); pool = m.real.filter(function (q) { return src === 'real' || 'y' + q.y === src; }).map(function (q) { return { q: q.q, c: q.c, a: q.a, src: q.s, u: q.u }; }); }
+    if (!pool.length) throw new Error('ไม่พบข้อสอบในชุดที่เลือก');
+    var qs = shuffleArr(pool).slice(0, n).map(function (q) { var real = /^TGeo/.test(q.src), ord = range(q.c.length); if (!real) ord = shuffleArr(ord); return { q: q.q, c: ord.map(function (j) { return q.c[j]; }), a: ord.indexOf(q.a), src: q.src, u: q.u, abcd: real }; });
+    var c = CacheService.getScriptCache(), pin;
+    do { pin = String(Math.floor(1000 + Math.random() * 9000)); } while (c.get('lv_' + pin));
+    c.put('lv_' + pin, JSON.stringify({ pin: pin, title: String(p.title || src), qs: qs, cur: -1, phase: 'lobby', sec: sec, t: 0, scores: {}, last: {}, dist: [] }), TTL);
+    c.put('lvp_' + pin, '{}', TTL);
+    return { pin: pin };
+  },
+  /** สถานะห้องสำหรับจอครู */
+  liveHost: function (p) {
+    admin(p.token);
+    var c = CacheService.getScriptCache(), S = liveGet(p.pin), P = safe(c.get('lvp_' + S.pin)), ids = Object.keys(P), answered = 0;
+    if (S.phase === 'q') { var got = c.getAll(ids.map(function (id) { return 'la_' + S.pin + '_' + S.cur + '_' + id; })); answered = Object.keys(got).length; }
+    var q = S.cur >= 0 && S.cur < S.qs.length ? S.qs[S.cur] : null;
+    return { pin: S.pin, title: S.title, phase: S.phase, cur: S.cur, n: S.qs.length, sec: S.sec, left: S.phase === 'q' ? Math.max(0, S.sec - Math.floor((Date.now() - S.t) / 1000)) : 0,
+      players: ids.length, names: ids.map(function (id) { return P[id]; }).slice(0, 120), answered: answered,
+      q: q ? { q: q.q, c: q.c, src: q.src, u: q.u, abcd: q.abcd, a: S.phase === 'reveal' || S.phase === 'end' ? q.a : null } : null,
+      dist: S.phase === 'reveal' ? S.dist : null, board: liveBoard(S, P, 10) };
+  },
+  /** ครูกดถัดไป: lobby/reveal → คำถามถัดไป หรือจบ */
+  liveNext: function (p) {
+    admin(p.token);
+    return locked(function () {
+      var S = liveGet(p.pin);
+      if (S.phase === 'q') throw new Error('กดเฉลยก่อน');
+      S.cur++; if (S.cur >= S.qs.length) { S.phase = 'end'; } else { S.phase = 'q'; S.t = Date.now(); }
+      livePut(S); return true;
+    });
+  },
+  /** ครูกดเฉลย (หรือหมดเวลา): คิดคะแนนข้อปัจจุบัน */
+  liveReveal: function (p) {
+    admin(p.token);
+    return locked(function () {
+      var S = liveGet(p.pin); if (S.phase !== 'q') return true;
+      var c = CacheService.getScriptCache(), P = safe(c.get('lvp_' + S.pin)), ids = Object.keys(P), q = S.qs[S.cur], lim = S.sec * 1000;
+      var got = c.getAll(ids.map(function (id) { return 'la_' + S.pin + '_' + S.cur + '_' + id; })), dist = q.c.map(function () { return 0; });
+      S.last = {};
+      ids.forEach(function (id) {
+        var v = got['la_' + S.pin + '_' + S.cur + '_' + id]; if (!v) { S.last[id] = null; return; }
+        var a = v.split('|'), ch = Number(a[0]), ms = Number(a[1]), ok = ch === q.a, pts = ok ? 500 + Math.round(500 * Math.max(0, 1 - ms / lim)) : 0;
+        if (dist[ch] !== undefined) dist[ch]++;
+        S.scores[id] = (S.scores[id] || 0) + pts; S.last[id] = { c: ch, ok: ok, pts: pts };
+      });
+      S.dist = dist; S.phase = 'reveal'; livePut(S); return true;
+    });
+  },
+  liveEnd: function (p) { admin(p.token); return locked(function () { var S = liveGet(p.pin); S.phase = 'end'; livePut(S); return true; }); },
+  /** นักเรียนเข้าห้อง */
+  liveJoin: function (p) {
+    var stu = auth(p.token), S = liveGet(p.pin);
+    if (S.phase === 'end') throw new Error('ห้องนี้จบแล้ว');
+    return locked(function () {
+      var c = CacheService.getScriptCache(), P = safe(c.get('lvp_' + S.pin));
+      P[stu.id] = stu.first + ' (' + (stu.type === 'ภายนอก' ? stu.school : stu.room) + ')';
+      c.put('lvp_' + S.pin, JSON.stringify(P), TTL);
+      return { pin: S.pin, title: S.title };
+    });
+  },
+  /** นักเรียนดึงสถานะ */
+  livePoll: function (p) {
+    var stu = auth(p.token), S = liveGet(p.pin), c = CacheService.getScriptCache(), q = S.cur >= 0 && S.cur < S.qs.length ? S.qs[S.cur] : null, mine = null;
+    if (q) { var v = c.get('la_' + S.pin + '_' + S.cur + '_' + stu.id); if (v) mine = Number(v.split('|')[0]); }
+    var out = { phase: S.phase, title: S.title, cur: S.cur, n: S.qs.length, sec: S.sec, left: S.phase === 'q' ? Math.max(0, S.sec - Math.floor((Date.now() - S.t) / 1000)) : 0,
+      q: q && S.phase !== 'lobby' ? { q: q.q, c: q.c, src: q.src, abcd: q.abcd } : null, mine: mine, score: S.scores[stu.id] || 0 };
+    if (S.phase === 'reveal' || S.phase === 'end') {
+      var P = safe(c.get('lvp_' + S.pin)), board = liveBoard(S, P, 1000), me = board.filter(function (b) { return b.id === stu.id; })[0];
+      out.a = q ? q.a : null; out.last = S.last[stu.id] || null; out.rank = me ? me.rank : null; out.players = board.length; out.top = board.slice(0, 5).map(function (b) { return { name: b.name, score: b.score, rank: b.rank }; });
+    }
+    return out;
+  },
+  liveAnswer: function (p) {
+    var stu = auth(p.token), S = liveGet(p.pin), qi = parseInt(p.qi, 10), ch = parseInt(p.c, 10);
+    if (S.phase !== 'q' || qi !== S.cur) throw new Error('หมดเวลาตอบข้อนี้แล้ว');
+    var ms = Date.now() - S.t; if (ms > S.sec * 1000 + 1500) throw new Error('หมดเวลาตอบข้อนี้แล้ว');
+    var c = CacheService.getScriptCache(), k = 'la_' + S.pin + '_' + qi + '_' + stu.id;
+    if (!c.get(k)) c.put(k, ch + '|' + ms, TTL);
     return true;
   },
 
@@ -438,6 +532,61 @@ function saveProg(stu, prog) {
   Object.keys(units).forEach(function (k) { if (units[k].post && units[k].post.best >= pass) done++; else cur = cur || k; });
   upsert('PROG', stu.id, ["'" + stu.id, full(stu), stu.room, done, cur, num(prog.points), new Date(), JSON.stringify(prog)]);
 }
+function record(stu, u, st, score, full, itemsIn, exerciseAvg, gameIn, title, fast) {
+  var s = settings(), pct = Math.round(score * 100 / full), pass = num(s.passPercent);
+  var prog = loadProg(stu.id), up = unitProg(prog, u.code), res = { percent: pct, score: score, full: full };
+  markDay(prog);
+  if (st === 'pre') {
+    if (up.pre) throw new Error('ทำแบบทดสอบก่อนเรียนหน่วยนี้แล้ว (ทำได้ครั้งเดียว)');
+    up.pre = { s: score, f: full, p: pct, at: Date.now() };
+    attempt(stu, u.code, 'สอบก่อนเรียน', 'ก่อนเรียน ' + u.code + (fast ? ' ⚠️ เร็วผิดปกติ' : ''), score, full, true);
+    res.passed = true;
+  } else {
+    var key = st === 'post' ? 'post' : st;
+    var rec = (st === 'post' ? up.post : up.steps[st]) || { best: 0, n: 0 };
+    rec.n = (rec.n || 0) + 1;
+    if (rec.first === undefined) rec.first = pct;
+    if (!fast && pct >= (rec.best || 0)) { rec.best = pct; rec.s = score; rec.f = full; }
+    rec.at = Date.now();
+    if (st === 'post') up.post = rec; else up.steps[st] = rec;
+    res.passed = !fast && pct >= pass; res.best = rec.best; res.attempts = rec.n;
+    attempt(stu, u.code, st === 'post' ? 'สอบหลังเรียน' : 'แบบฝึก', (title || key) + ' ' + u.code + (fast ? ' ⚠️ เร็วผิดปกติ ไม่นับ' : ''), score, full, res.passed);
+    if (st === 'post' && rec.best >= pass && !up.cert) {
+      up.cert = issueCert(stu, 'หน่วยการเรียนรู้', 'หน่วย ' + u.code + ' ' + u.title, rec.best);
+      res.newCert = up.cert;
+      log(stu, 'รับเกียรติบัตร', u.code + ' ' + up.cert);
+    }
+    if (fast) log(stu, 'ทำแบบทดสอบเร็วผิดปกติ', u.code + ' ' + st + ' ' + score + '/' + full);
+  }
+  if ((st === 'pre' || st === 'post') && itemsIn && itemsIn.length) stats(u.code, st, itemsIn);
+  applyGame(prog, gameIn);
+  saveProg(stu, prog);
+  writeResult(stu, u.code, up, exerciseAvg);
+  res.progress = prog;
+  return res;
+}
+function siteBase() { var u = String(settings().siteUrl || '') || SITE; return /\/$/.test(u) ? u : u + '/'; }
+function fetchJSON(path) {
+  var r = UrlFetchApp.fetch(siteBase() + path + (path.indexOf('?') < 0 ? '?v=' : '&v=') + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('โหลดข้อมูลข้อสอบไม่สำเร็จ (' + r.getResponseCode() + ')');
+  return JSON.parse(r.getContentText());
+}
+function unitTest(code) {
+  var c = CacheService.getScriptCache(), k = 'ut_' + code, raw = c.get(k);
+  if (raw) return JSON.parse(raw);
+  var t = fetchJSON('content/' + String(code).replace('.', '-') + '.json').test, js = JSON.stringify(t);
+  if (js.length < 95000) c.put(k, js, 21600);
+  return t;
+}
+function liveGet(pin) { var raw = CacheService.getScriptCache().get('lv_' + String(pin || '').replace(/\D/g, '')); if (!raw) throw new Error('ไม่พบห้องติว ตรวจรหัส PIN อีกครั้ง'); return JSON.parse(raw); }
+function livePut(S) { CacheService.getScriptCache().put('lv_' + S.pin, JSON.stringify(S), TTL); }
+function liveBoard(S, P, n) {
+  var L = Object.keys(P).map(function (id) { return { id: id, name: P[id], score: S.scores[id] || 0 }; }).sort(function (a, b) { return b.score - a.score; });
+  L.forEach(function (x, i) { x.rank = i > 0 && L[i - 1].score === x.score ? L[i - 1].rank : i + 1; });
+  return L.slice(0, n);
+}
+function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+function shuffleArr(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function writeResult(stu, code, up, exAvg) {
   var pass = num(settings().passPercent), sh = sheet('RES'), all = data('RES'), row = -1;
   for (var i = 0; i < all.length; i++) if (sid(all[i][0]) === stu.id && sid(all[i][3]) === code) row = i + 2;

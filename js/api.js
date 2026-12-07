@@ -14,7 +14,7 @@
   window.TGEO_API = function (action, payload) {
     return new Promise(function (res, rej) {
       var go = function () { var w = fr.contentWindow; if (!w || !w.__ready) return setTimeout(go, 50);
-        try { res(w.handle(action, JSON.parse(JSON.stringify(payload)))); w.__save && w.__save(); } catch (e) { rej(e); } };
+        try { w.__load && w.__load(); res(w.handle(action, JSON.parse(JSON.stringify(payload)))); w.__save && w.__save(); } catch (e) { rej(e); } };
       setTimeout(go, 20);
     });
   };

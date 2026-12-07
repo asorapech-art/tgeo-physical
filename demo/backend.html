@@ -4,10 +4,16 @@
 (function () {
   var KEY = 'tgeo_demo_db_v18', M = window.__mock;
   var raw = null; try { raw = localStorage.getItem(KEY); } catch (e) {}
-  if (raw) {
+  var load = function (raw) {
     var db = JSON.parse(raw);
     M.SS.sheets = db.sheets.map(function (s) { var sh = new M.Sheet(s.n); sh.d = s.d.map(function (r) { return r ? r.map(function (v) { return v && v.__d ? new Date(v.__d) : v; }) : r; }); return sh; });
+    Object.keys(M.cache).forEach(function (k) { delete M.cache[k]; });
     Object.keys(db.cache || {}).forEach(function (k) { M.cache[k] = db.cache[k]; });
+  };
+  /* โหลดใหม่ก่อนทุกคำขอ ให้หลายแท็บ (ครู/นักเรียน) เห็นข้อมูลเดียวกันในโหมดทดลอง */
+  window.__load = function () { try { var r = localStorage.getItem(KEY); if (r) load(r); } catch (e) {} };
+  if (raw) {
+    load(raw);
   } else {
     setup();
     var out = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('โครงหลักสูตร');

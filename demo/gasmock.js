@@ -19,7 +19,7 @@
     insertSheet: function (n) { var s = new Sheet(n); this.sheets.push(s); return s; }, getSheets: function () { return this.sheets; },
     deleteSheet: function (s) { this.sheets = this.sheets.filter(function (x) { return x !== s; }); }, getUrl: function () { return 'https://docs.google.com/mock'; }, getId: function () { return 'SSID'; }, setSpreadsheetTimeZone: function () {} };
   G.SpreadsheetApp = { getActiveSpreadsheet: function () { return SS; }, openById: function () { return SS; }, create: function () { return SS; } };
-  var cache = {}; G.__mock = { SS: SS, cache: cache, props: null, Sheet: Sheet }; G.CacheService = { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; }, removeAll: function (ks) { ks.forEach(function (k) { delete cache[k]; }); } }; } };
+  var cache = {}; G.__mock = { SS: SS, cache: cache, props: null, Sheet: Sheet }; G.CacheService = { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; }, getAll: function (ks) { var o = {}; ks.forEach(function (k) { if (cache[k] !== undefined) o[k] = cache[k]; }); return o; }, putAll: function (o) { Object.keys(o).forEach(function (k) { cache[k] = o[k]; }); }, removeAll: function (ks) { ks.forEach(function (k) { delete cache[k]; }); } }; } };
   var props = {}; G.__mock.props = props; G.PropertiesService = { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = String(v); }, deleteProperty: function (k) { delete props[k]; } }; } };
   G.LockService = { getScriptLock: function () { return { waitLock: function () {}, tryLock: function () { return true; }, releaseLock: function () {} }; } };
   var uu = 0; G.Utilities = { getUuid: function () { return 'uuid-' + (++uu) + '-' + Math.random().toString(36).slice(2); },
@@ -28,6 +28,7 @@
     base64Encode: function (b) { return b.map(function (x) { return (x + 256).toString(16); }).join(''); }, base64Decode: function () { return []; }, newBlob: function () { return {}; }, DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 } };
   G.DriveApp = { createFolder: function () { return { getId: function () { return 'F'; }, createFile: function () { return { getUrl: function () { return 'u'; }, getId: function () { return 'x'; }, setSharing: function () {} }; }, setSharing: function () {} }; }, getFolderById: function () { return G.DriveApp.createFolder(); }, Access: {}, Permission: {} };
   G.ScriptApp = { getService: function () { return { getUrl: function () { return 'https://script.google.com/mock/exec'; } }; } };
+  G.UrlFetchApp = { fetch: function (url) { var m = String(url).match(/\/(content\/[^?]+)/), x = new XMLHttpRequest(); x.open('GET', '../' + (m ? m[1] : url) + '?t=' + Date.now(), false); x.send(); return { getResponseCode: function () { return x.status; }, getContentText: function () { return x.responseText; } }; } };
   G.HtmlService = { XFrameOptionsMode: { ALLOWALL: 1 } };
   G.Logger = { log: function () {} };
   G.Session = { getScriptTimeZone: function () { return 'Asia/Bangkok'; } };

@@ -140,6 +140,7 @@ function game() {
 
 /* ---------------- home ---------------- */
 function goHome() {
+  liveStop();
   if (!ME) return showLogin();
   bankSync();
   var g = game(), list = openUnits(), done = list.filter(function (o) { return unitDone(o.code); }).length;
@@ -159,10 +160,10 @@ function goHome() {
     (next ? '<button class="btn" style="margin-top:8px" data-unit="' + esc(next.code) + '">▶ เรียนต่อ หน่วย ' + esc(next.code) + '</button>' : '') + '</div></div></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:70px;height:70px"><b style="width:54px;height:54px;font-size:16px">Lv.' + g.level + '</b></div><div class="grow"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b> <span class="pill">🔥 ต่อเนื่องสูงสุด ' + g.streak + ' วัน</span><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
     '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '" title="' + esc(b[3]) + '"><span>' + b[1] + '</span>' + esc(b[2]) + '</div>'; }).join('') + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn-earth btn-sm" id="bMk">📝 สอบเสมือนจริง TGeo</button><button class="btn-earth btn-sm" id="bBk">🔁 คลังข้อที่ผิด' + (function () { var b = bankStats(); return b.due ? ' <span class="pill" style="background:#fff;color:var(--earth)">' + b.due + '</span>' : b.total ? ' (' + b.total + ')' : ''; })() + '</button><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn-earth btn-sm" id="bMk">📝 สอบเสมือนจริง TGeo</button><button class="btn-earth btn-sm" id="bLv">🎮 ติวสด</button><button class="btn-earth btn-sm" id="bBk">🔁 คลังข้อที่ผิด' + (function () { var b = bankStats(); return b.due ? ' <span class="pill" style="background:#fff;color:var(--earth)">' + b.due + '</span>' : b.total ? ' (' + b.total + ')' : ''; })() + '</button><button class="btn-ghost btn-sm" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost btn-sm" id="bTk">📝 ใบงานของฉัน</button><button class="btn-ghost btn-sm" id="bCt">🏅 เกียรติบัตรของฉัน</button><button class="btn-ghost btn-sm" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  $('#bMk').onclick = mockMenu; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
+  $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
 }
 
 /* ---------------- unit map ---------------- */
@@ -833,12 +834,22 @@ function gEnd() {
 /* ---------------- quiz ---------------- */
 var QZ = null;
 function quizView(u, st) {
-  var bank, title, isTest = st === 'pre' || st === 'post';
-  if (isTest) { bank = u.test.map(function (q, i) { return { id: u.code + '-T' + i, q: q[0], c: q[1], a: q[2], src: q[3], e: q[4] || '' }; }); bank = shuffle(bank).slice(0, Math.min(CFG.testCount, bank.length)); title = st === 'pre' ? 'แบบทดสอบก่อนเรียน' : 'แบบทดสอบหลังเรียน'; }
-  else { var li = parseInt(st.slice(1), 10) - 1; bank = u.lessons[li].exercise.map(function (q, i) { return { id: u.code + '-L' + (li + 1) + 'E' + i, q: q[0], c: q[1], a: q[2], e: q[3] || '' }; }); bank = shuffle(bank); title = 'แบบฝึกหัด ' + u.code + '.' + (li + 1) + ' ' + u.lessons[li].title; }
-  bank = bank.map(function (q) { var real = /^TGeo/.test(q.src || ''), ord = real ? q.c.map(function (_, i) { return i; }) : shuffle(q.c.map(function (_, i) { return i; })); return { id: q.id, q: q.q, src: q.src, e: q.e, abcd: real, c: ord.map(function (i) { return q.c[i]; }), a: ord.indexOf(q.a) }; });
-  QZ = { u: u, st: st, bank: bank, ans: {}, title: title };
-  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">' + (isTest ? '📝' : '✍️') + ' หน่วย ' + esc(u.code) + '</div><h2>' + esc(title) + '</h2><p class="muted">' + bank.length + ' ข้อ • ' + (st === 'pre' ? 'ทำได้ครั้งเดียว ไม่ต้องกังวลคะแนน' : 'ผ่าน ' + CFG.passPercent + '% • ทำซ้ำได้') + '</p>' +
+  var isTest = st === 'pre' || st === 'post';
+  if (isTest) {
+    call('quizStart', { unit: u.code, step: st }).then(function (r) {
+      var bank = r.items.map(function (q, i) { return { id: u.code + '-S' + i, q: q.q, src: q.src, e: '', abcd: q.abcd, c: q.c, a: -1 }; });
+      quizDraw(u, st, bank, st === 'pre' ? 'แบบทดสอบก่อนเรียน' : 'แบบทดสอบหลังเรียน', r.attempt);
+    });
+    return;
+  }
+  var li = parseInt(st.slice(1), 10) - 1, bank = u.lessons[li].exercise.map(function (q, i) { return { id: u.code + '-L' + (li + 1) + 'E' + i, q: q[0], c: q[1], a: q[2], e: q[3] || '' }; });
+  bank = shuffle(bank).map(function (q) { var ord = shuffle(q.c.map(function (_, i) { return i; })); return { id: q.id, q: q.q, src: q.src, e: q.e, abcd: false, c: ord.map(function (i) { return q.c[i]; }), a: ord.indexOf(q.a) }; });
+  quizDraw(u, st, bank, 'แบบฝึกหัด ' + u.code + '.' + (li + 1) + ' ' + u.lessons[li].title, null);
+}
+function quizDraw(u, st, bank, title, attempt) {
+  var isTest = st === 'pre' || st === 'post';
+  QZ = { u: u, st: st, bank: bank, ans: {}, title: title, attempt: attempt };
+  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">' + (isTest ? '📝' : '✍️') + ' หน่วย ' + esc(u.code) + '</div><h2>' + esc(title) + '</h2><p class="muted">' + bank.length + ' ข้อ • ' + (st === 'pre' ? 'ทำได้ครั้งเดียว ไม่ต้องกังวลคะแนน' : 'ผ่าน ' + CFG.passPercent + '% • ทำซ้ำได้') + (attempt ? ' • 🔒 สุ่มและตรวจโดยเซิร์ฟเวอร์' : '') + '</p>' +
     bank.map(function (q, i) { return '<div class="w" id="q' + i + '">' + exImg(q.src) + '<div class="q">' + (i + 1) + '. ' + esc(q.q) + '</div>' + q.c.map(function (c, ci) { return '<button class="opt" data-q="' + i + ',' + ci + '"><b>' + (q.abcd ? 'ABCD' : 'กขคง')[ci] + '</b><span>' + esc(c) + '</span></button>'; }).join('') + '</div>'; }).join('') +
     '<div class="navbar"><span class="small muted" id="qc">ตอบแล้ว 0/' + bank.length + '</span><button class="btn-earth" id="bSend">ส่งคำตอบ</button></div></div>');
   $('#bBack').onclick = function () { openUnit(u.code); };
@@ -848,20 +859,29 @@ function quizView(u, st) {
 function sendQuiz() {
   var n = QZ.bank.length, a = Object.keys(QZ.ans).length;
   if (a < n && !$('#bSend').dataset.sure) { $('#bSend').dataset.sure = 1; $('#bSend').textContent = 'ยังเหลือ ' + (n - a) + ' ข้อ แตะอีกครั้งเพื่อส่ง'; return; }
-  var score = 0, items = QZ.bank.map(function (q, i) { var ok = QZ.ans[i] === q.a; if (ok) score++; return { id: q.id, q: q.q, src: q.src, ok: ok }; });
-  QZ.bank.forEach(function (q, i) { if (QZ.ans[i] !== undefined) bankMark({ q: q.q, c: q.c, a: q.a, e: q.e, src: /^TGeo/.test(q.src || '') ? q.src : '', u: QZ.u.code }, QZ.ans[i] === q.a); });
   var u = QZ.u, st = QZ.st, p = up(u.code);
   var exs = u.lessons.map(function (_, i) { var r = (p.steps || {})['L' + (i + 1) + 'E']; return r ? r.best || 0 : 0; });
+  var finish = function (r, items) {
+    PROG = r.progress; call('game', { game: game() }, true).catch(function () {});
+    QZ.bank.forEach(function (q, i) { if (QZ.ans[i] !== undefined) bankMark({ q: q.q, c: q.c, a: q.a, e: q.e, src: /^TGeo/.test(q.src || '') ? q.src : '', u: u.code }, QZ.ans[i] === q.a); });
+    quizResult(r, items);
+  };
+  if (QZ.attempt) {
+    var exAvg0 = Math.round(exs.reduce(function (x, y) { return x + y; }, 0) / exs.length);
+    call('quizSubmit', { attempt: QZ.attempt, answers: QZ.bank.map(function (_, i) { return QZ.ans[i] === undefined ? null : QZ.ans[i]; }), exerciseAvg: exAvg0, game: game() }).then(function (r) {
+      r.review.forEach(function (k, i) { QZ.bank[i].a = k.a; QZ.bank[i].e = k.e; });
+      finish(r, QZ.bank.map(function (q, i) { return { ok: QZ.ans[i] === q.a }; }));
+    }, function (e) { if (/หมดอายุ|ส่งไปแล้ว/.test(String(e))) setTimeout(function () { openUnit(u.code); }, 1500); });
+    return;
+  }
+  var score = 0, items = QZ.bank.map(function (q, i) { var ok = QZ.ans[i] === q.a; if (ok) score++; return { id: q.id, q: q.q, src: q.src, ok: ok }; });
   if (/E$/.test(st)) { var li = parseInt(st.slice(1), 10) - 1; exs[li] = Math.max(exs[li], Math.round(score * 100 / n)); }
   var exAvg = Math.round(exs.reduce(function (x, y) { return x + y; }, 0) / exs.length);
-  call('quiz', { unit: u.code, step: st, score: score, full: n, title: QZ.title, items: st === 'pre' || st === 'post' ? items : [], exerciseAvg: exAvg, game: game() }).then(function (r) {
-    PROG = r.progress; call('game', { game: game() }, true).catch(function () {});
-    quizResult(r, items);
-  });
+  call('quiz', { unit: u.code, step: st, score: score, full: n, title: QZ.title, items: [], exerciseAvg: exAvg, game: game() }).then(function (r) { finish(r, items); });
 }
 function quizResult(r, items) {
   var u = QZ.u, st = QZ.st, L = 'กขคง';
-  var head = '<div class="center"><div class="score">' + r.score + '/' + r.full + '</div><div class="mitr" style="font-size:20px">' + r.percent + '%</div><p>' + (st === 'pre' ? 'บันทึกคะแนนก่อนเรียนแล้ว ไปเรียนเนื้อหากัน!' : r.passed ? '🎉 ผ่านเกณฑ์ ' + CFG.passPercent + '%' + (r.newCert ? ' • ได้รับเกียรติบัตร ' + esc(r.newCert) : '') : 'ยังไม่ถึง ' + CFG.passPercent + '% ทบทวนแล้วลองใหม่ได้') + '</p></div>';
+  var head = '<div class="center"><div class="score">' + r.score + '/' + r.full + '</div><div class="mitr" style="font-size:20px">' + r.percent + '%</div>' + (r.fast ? '<p class="fb bad">⚠️ ทำเสร็จเร็วผิดปกติ (' + r.seconds + ' วินาที) ระบบบันทึกคะแนนไว้แต่ไม่นับผ่านและไม่ออกเกียรติบัตร ลองทำใหม่อย่างตั้งใจ</p>' : '') + '<p>' + (st === 'pre' ? 'บันทึกคะแนนก่อนเรียนแล้ว ไปเรียนเนื้อหากัน!' : r.passed ? '🎉 ผ่านเกณฑ์ ' + CFG.passPercent + '%' + (r.newCert ? ' • ได้รับเกียรติบัตร ' + esc(r.newCert) : '') : 'ยังไม่ถึง ' + CFG.passPercent + '% ทบทวนแล้วลองใหม่ได้') + '</p></div>';
   var rev = QZ.bank.map(function (q, i) { var ch = QZ.ans[i];
     return '<div class="w"><div class="q">' + (i + 1) + '. ' + esc(q.q) + (q.src ? ' <span class="pill">' + esc(q.src) + '</span>' : '') + '</div>' + q.c.map(function (c, ci) { return '<div class="opt ' + (ci === q.a ? 'right' : ci === ch ? 'wrong' : 'dim') + '"><b>' + (q.abcd ? 'ABCD' : L)[ci] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (q.e ? '<div class="fb ' + (ch === q.a ? 'ok' : 'bad') + '">' + esc(q.e).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('');
   render('<div class="card">' + head + '<div class="row" style="justify-content:center">' + (r.passed && /E$/.test(st) ? '<button class="btn" id="bGo">ไปต่อ ▶</button>' : '') + (st !== 'pre' ? '<button class="btn-ghost" id="bAgain">🔄 ทำอีกครั้ง</button>' : '') + (r.newCert ? '<button class="btn-earth" id="bC">🏅 ดูเกียรติบัตร</button>' : '') + '<button class="btn-ghost" id="bMap">แผนที่หน่วย</button></div></div>' +
@@ -1020,6 +1040,98 @@ function bankEnd() {
   $('#bkBack').onclick = bankView; $('#bkHome').onclick = goHome;
 }
 
+/* ---------------- ติวสด (live quiz) ---------------- */
+var LV = null, LVC = ['#dc2626', '#2563eb', '#d97706', '#16a34a'];
+function liveStop() { if (LV && LV.timer) clearTimeout(LV.timer); LV = null; }
+function liveJoinView() {
+  liveStop();
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card center" style="margin-top:10px"><h2>🎮 เข้าห้องติวสด</h2><p class="muted">ใส่รหัส PIN 4 หลักที่ครูแสดงบนจอ</p><input id="lvPin" inputmode="numeric" maxlength="4" style="font:500 34px Mitr,sans-serif;text-align:center;letter-spacing:10px;max-width:220px" placeholder="____"><div><button class="btn" id="lvGo" style="margin-top:12px">เข้าห้อง ▶</button></div></div>');
+  $('#bBack').onclick = goHome;
+  $('#lvGo').onclick = function () { var pin = $('#lvPin').value.replace(/\D/g, ''); if (pin.length !== 4) return toast('PIN ต้องมี 4 หลัก'); call('liveJoin', { pin: pin }).then(function (r) { LV = { pin: pin, title: r.title, key: '', mine: null }; livePlay(); }); };
+}
+function livePlay() {
+  if (!LV) return;
+  call('livePoll', { pin: LV.pin }, true).then(function (s) {
+    if (!LV) return;
+    if (LV.drawn && !$('#lvStu')) return liveStop();
+    var key = s.phase + ':' + s.cur + ':' + (s.mine === null ? '' : s.mine);
+    if (key !== LV.key || s.phase === 'q') liveStudentDraw(s, key !== LV.key);
+    LV.key = key;
+    if (s.phase !== 'end') LV.timer = setTimeout(livePlay, s.phase === 'q' ? 2000 : 2500);
+  }, function () { if (LV) LV.timer = setTimeout(livePlay, 4000); });
+}
+function liveStudentDraw(s, full) {
+  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', head = '<div class="card" style="padding:10px 14px"><div class="row" style="justify-content:space-between"><b class="mitr">🎮 ' + esc(LV.title) + '</b><span class="pill">⭐ ' + s.score + '</span></div></div>';
+  if (!full && s.phase === 'q') { var t = $('#lvLeft'); if (t) t.textContent = s.left; return; }
+  var body;
+  if (s.phase === 'lobby') body = '<div class="card center"><div style="font-size:48px">⏳</div><h2>เข้าห้องแล้ว</h2><p class="muted">รอครูเริ่มคำถามแรก…</p></div>';
+  else if (s.phase === 'q') {
+    body = '<div class="card"><div class="row" style="justify-content:space-between"><b>ข้อ ' + (s.cur + 1) + '/' + s.n + '</b><b class="mitr" style="font-size:22px">⏱️ <span id="lvLeft">' + s.left + '</span></b></div>' + exImg(s.q.src) + '<div class="q" style="font-size:18px">' + esc(s.q.q) + '</div>' +
+      (s.mine === null ? s.q.c.map(function (c, i) { return '<button class="opt" data-lv="' + i + '" style="border-left:8px solid ' + LVC[i] + '"><b>' + L[i] + '</b><span>' + esc(c) + '</span></button>'; }).join('') : '<div class="fb ok center">✔ ส่งคำตอบ ' + L[s.mine] + ' แล้ว รอเฉลย…</div>') + '</div>';
+  } else if (s.phase === 'reveal') {
+    var ok = s.last && s.last.ok;
+    body = '<div class="card center"><div style="font-size:52px">' + (s.last === null ? '⌛' : ok ? '🎉' : '😅') + '</div><h2>' + (s.last === null ? 'ไม่ได้ตอบข้อนี้' : ok ? 'ถูกต้อง! +' + s.last.pts : 'ยังไม่ถูก') + '</h2><p>คำตอบคือ <b>' + L[s.a] + '. ' + esc(s.q.c[s.a]) + '</b></p><p class="mitr" style="font-size:20px">อันดับ ' + (s.rank || '-') + ' จาก ' + s.players + ' คน</p></div>';
+  } else {
+    body = '<div class="card center"><div style="font-size:52px">🏁</div><h2>จบการติว</h2><p class="mitr" style="font-size:22px">คะแนน ' + s.score + ' • อันดับ ' + (s.rank || '-') + ' จาก ' + (s.players || '-') + '</p>' + (s.top || []).map(function (t) { return '<div class="row small" style="justify-content:space-between;max-width:320px;margin:4px auto"><span>' + (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') + ' ' + esc(t.name) + '</span><b>' + t.score + '</b></div>'; }).join('') +
+      '<button class="btn" id="lvHome" style="margin-top:12px">หน้าหลัก</button></div>';
+  }
+  render('<div id="lvStu">' + head + body + '</div>'); LV.drawn = true;
+  if ($('#lvHome')) $('#lvHome').onclick = function () { liveStop(); goHome(); };
+  $$('[data-lv]').forEach(function (b) { b.onclick = function () { var c = +b.dataset.lv; $$('[data-lv]').forEach(function (x) { x.disabled = true; }); b.classList.add('sel'); call('liveAnswer', { pin: LV.pin, qi: s.cur, c: c }).then(function () { LV.key = ''; }, function () {}); }; });
+}
+
+/* ครู: สร้างและคุมห้อง */
+function adminLive() {
+  liveStop();
+  var units = openUnits();
+  render(adminTabs('l') + '<div class="card"><h2>🎮 ติวสด / แข่งในห้อง</h2><p class="small muted">นักเรียนเข้าจากปุ่ม 🎮 ติวสด ในหน้าหลัก แล้วใส่ PIN • ตอบถูกได้ 500–1,000 แต้ม ยิ่งเร็วยิ่งได้มาก</p>' +
+    '<label>ชุดคำถาม</label><select id="lvS"><option value="real">ข้อสอบจริง TGeo ทุกหน่วย</option><option value="y2567">ข้อสอบจริงปี 2567</option><option value="y2568">ข้อสอบจริงปี 2568</option><option value="y2569">ข้อสอบจริงปี 2569</option>' + units.map(function (o) { return '<option value="' + esc(o.code) + '">หน่วย ' + esc(o.code) + ' ' + esc(o.title) + '</option>'; }).join('') + '</select>' +
+    '<div class="row" style="gap:10px"><label class="grow">จำนวนข้อ<select id="lvN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label><label class="grow">เวลาต่อข้อ<select id="lvT"><option value="15">15 วิ</option><option value="20" selected>20 วิ</option><option value="30">30 วิ</option><option value="45">45 วิ</option><option value="60">60 วิ</option></select></label></div>' +
+    '<button class="btn" id="lvNew" style="margin-top:12px">สร้างห้อง ▶</button></div>');
+  bindTabs();
+  $('#lvNew').onclick = function () { var sel = $('#lvS'); call('liveCreate', { token: ADM.token, source: sel.value, title: sel.options[sel.selectedIndex].text, n: $('#lvN').value, sec: $('#lvT').value }).then(function (r) { LV = { pin: r.pin, host: true, key: '' }; liveHost(); }); };
+}
+function liveHost() {
+  if (!LV || !LV.host) return;
+  call('liveHost', { token: ADM.token, pin: LV.pin }, true).then(function (s) {
+    if (!LV || !LV.host) return;
+    if (LV.drawn && !$('#lvRoot')) return liveStop();
+    var key = s.phase + ':' + s.cur + ':' + s.players + ':' + s.answered + ':' + s.left;
+    if (key !== LV.key) liveHostDraw(s);
+    LV.key = key;
+    if (s.phase === 'q' && s.left <= 0 && !LV.revealing) { LV.revealing = true; call('liveReveal', { token: ADM.token, pin: LV.pin }, true).then(function () { LV.revealing = false; }, function () { LV.revealing = false; }); }
+    if (s.phase !== 'end') LV.timer = setTimeout(liveHost, 1500);
+  }, function () { if (LV) LV.timer = setTimeout(liveHost, 3000); });
+}
+function liveHostDraw(s) {
+  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', btn = '', body = '';
+  var board = function (n) { return s.board.slice(0, n).map(function (b) { return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span>' + (['🥇', '🥈', '🥉'][b.rank - 1] || b.rank + '.') + ' ' + esc(b.name) + '</span><b>' + b.score + '</b></div>'; }).join(''); };
+  if (s.phase === 'lobby') {
+    body = '<div class="center"><p class="muted">ให้นักเรียนกด 🎮 ติวสด แล้วใส่ PIN</p><div class="mitr" style="font-size:72px;letter-spacing:12px;color:var(--brand)">' + s.pin + '</div><p class="mitr" style="font-size:22px">👥 ' + s.players + ' คน</p><div class="small">' + s.names.map(function (n) { return '<span class="pill" style="margin:2px">' + esc(n) + '</span>'; }).join('') + '</div></div>';
+    btn = '<button class="btn" id="lvNext">▶ เริ่มข้อแรก</button>';
+  } else if (s.phase === 'q') {
+    body = '<div class="row" style="justify-content:space-between"><b>ข้อ ' + (s.cur + 1) + '/' + s.n + '</b><b class="mitr" style="font-size:40px;color:' + (s.left <= 5 ? 'var(--earth)' : 'var(--brand)') + '">' + s.left + '</b><b>ตอบแล้ว ' + s.answered + '/' + s.players + '</b></div>' + exImg(s.q.src) + '<div class="q" style="font-size:22px">' + esc(s.q.q) + '</div>' +
+      s.q.c.map(function (c, i) { return '<div class="opt" style="border-left:10px solid ' + LVC[i] + ';font-size:18px"><b>' + L[i] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + '<p class="small muted">' + esc(s.q.src || 'หน่วย ' + s.q.u) + '</p>';
+    btn = '<button class="btn-earth" id="lvRev">เฉลยเลย</button>';
+  } else if (s.phase === 'reveal') {
+    var mx = Math.max.apply(null, s.dist.concat([1]));
+    body = '<div class="q" style="font-size:20px">' + (s.cur + 1) + '. ' + esc(s.q.q) + '</div>' + s.q.c.map(function (c, i) { return '<div class="opt ' + (i === s.q.a ? 'right' : 'dim') + '" style="border-left:10px solid ' + LVC[i] + '"><b>' + L[i] + '</b><span class="grow">' + esc(c) + '</span><b>' + s.dist[i] + '</b></div><div class="bar" style="margin:-4px 0 8px"><i style="width:' + Math.round(s.dist[i] * 100 / mx) + '%;background:' + LVC[i] + '"></i></div>'; }).join('') +
+      '<h3>🏆 อันดับ</h3>' + board(5);
+    btn = '<button class="btn" id="lvNext">' + (s.cur + 1 < s.n ? 'ข้อต่อไป ▶' : 'ดูผลรวม 🏁') + '</button>';
+  } else {
+    body = '<div class="center"><div style="font-size:56px">🏁</div><h2>' + esc(s.title) + '</h2></div>' + board(50);
+    btn = '<button class="btn-ghost" id="lvCopy">📋 คัดลอกผล</button><button class="btn" id="lvAgain">สร้างห้องใหม่</button>';
+  }
+  render(adminTabs('l') + '<div class="card" id="lvRoot"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="pill">PIN ' + s.pin + '</span><span class="small muted">' + esc(s.title) + '</span></div>' + body + '<div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px">' + (s.phase !== 'end' ? '<button class="btn-ghost btn-sm" id="lvEnd">จบห้อง</button>' : '') + btn + '</div></div>');
+  LV.drawn = true; bindTabs();
+  var act = function (a) { call(a, { token: ADM.token, pin: LV.pin }).then(function () { LV.key = ''; clearTimeout(LV.timer); liveHost(); }); };
+  if ($('#lvNext')) $('#lvNext').onclick = function () { act('liveNext'); };
+  if ($('#lvRev')) $('#lvRev').onclick = function () { act('liveReveal'); };
+  if ($('#lvEnd')) $('#lvEnd').onclick = function () { if (this.dataset.sure) act('liveEnd'); else { this.dataset.sure = 1; this.textContent = 'แตะอีกครั้งเพื่อจบ'; } };
+  if ($('#lvAgain')) $('#lvAgain').onclick = adminLive;
+  if ($('#lvCopy')) $('#lvCopy').onclick = function () { var t = ['อันดับ\tชื่อ\tคะแนน'].concat(s.board.map(function (b) { return b.rank + '\t' + b.name + '\t' + b.score; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }); };
+}
+
 /* ---------------- tasks / certs / leaderboard ---------------- */
 function taskView(u) {
   render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><span class="wtag">📎 ใบงานหน่วย ' + esc(u.code) + '</span><h2>' + esc(u.task.title) + '</h2><div class="content">' + u.task.html + '</div><label>คำตอบ</label><textarea id="tx" rows="6"></textarea><label>แนบรูป (ไม่เกิน 5 MB)</label><input id="tf" type="file" accept="image/*,application/pdf"><button class="btn-earth" style="margin-top:12px" id="bSendT">ส่งใบงาน</button></div>');
@@ -1076,8 +1188,8 @@ function adminOpen() {
   $('#bA').onclick = function () { call('adminLogin', { password: $('#ap').value }).then(function (r) { ADM = r; adminStudents(); }); };
   $('#bH').onclick = function () { ME ? goHome() : showLogin(); };
 }
-function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm ' + (cur === 'd' ? 'on' : '') + '" id="a5">📈 แดชบอร์ด</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
-function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a5').onclick = function () { adminDash(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
+function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm ' + (cur === 'd' ? 'on' : '') + '" id="a5">📈 แดชบอร์ด</button><button class="btn-ghost btn-sm ' + (cur === 'l' ? 'on' : '') + '" id="a6">🎮 ติวสด</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
+function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a5').onclick = function () { adminDash(); }; $('#a6').onclick = function () { adminLive(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
 function adminStudents(room) {
   room = room || '';
   call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
