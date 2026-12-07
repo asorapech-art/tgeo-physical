@@ -340,6 +340,45 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  ocean: function (el) {
+    var P = [[0, 0], [15, 0.2], [25, 3], [33, 4.5], [55, 5], [57, 10.5], [60, 5], [75, 5], [82, 2.5], [90, 5], [100, 5]];
+    var Z = [[0, 15, 'ไหล่ทวีป (continental shelf)', 'ลึก 0–150/200 ม.', 'ลาด ~0.5° กว้าง ~80 กม.', 'ตะกอนบก (terrigenous) จบที่จุดหักไหล่ทวีป (shelf break)'],
+      [15, 25, 'ลาดทวีป (continental slope)', 'ลึก ~180–3,000 ม.', 'ลาด 1–10° (เฉลี่ย ~3°) ชันที่สุด', 'โตรกเขาใต้ทะเล ตะกอนขุ่นข้น (turbidite) ดินถล่มใต้ทะเลบ่อย'],
+      [25, 33, 'ลาดตีนทวีป (continental rise)', 'ลึก ~4,000–5,000 ม.', 'ลาด 0.5–1°', 'รองรับตะกอนที่ไถลลงจากลาดทวีป • ไหล่+ลาด+ตีน = ขอบทวีป ~ร้อยละ 28 ของพื้นทะเล'],
+      [33, 55, 'ที่ราบก้นสมุทร (abyssal plain)', 'ลึก 3,000–6,000 ม.', 'ลาด < 1° ราบที่สุด', 'ตะกอนน้ำลึก (pelagic) มีเขาก้นสมุทรสูง 50–300 ม. โผล่เป็นกลุ่ม'],
+      [55, 60, 'ร่องลึกก้นสมุทร (oceanic trench)', 'ลึกเฉลี่ย < 8,000 ม. (มาเรียนา ~11 กม.)', 'แคบ ยาว ขอบชัน', 'แนวมุดตัว (convergent) เช่น ร่องชวา ร่องเปรู มาเรียนา'],
+      [60, 75, 'ที่ราบก้นสมุทร (abyssal plain)', 'ลึก 3,000–6,000 ม.', 'ลาด < 1°', 'ปกคลุมพื้นผิวโลกมากที่สุดตามที่ตำราระบุ'],
+      [75, 90, 'สันเขากลางสมุทร (mid-oceanic ridge)', 'ยอดสันตื้นกว่าพื้นรอบข้าง ~2–3 กม.', 'สันนูนยาวต่อเนื่อง', 'แนวแยกตัว (divergent) หินหนืดแทรกขึ้นแล้วแข็งตัว'],
+      [90, 100, 'ที่ราบก้นสมุทร (abyssal plain)', 'ลึก 3,000–6,000 ม.', 'ลาด < 1°', 'ห่างสันกลางสมุทรออกไป เปลือกสมุทรยิ่งเก่า']];
+    var pts = P.map(function (p) { return (p[0] * 3) + ',' + (10 + p[1] * 12); }).join(' ');
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ดำน้ำสำรวจพื้นมหาสมุทร</h3><svg viewBox="0 0 300 150" style="width:100%;background:linear-gradient(#e0f2fe,#1e3a8a);border-radius:12px"><polygon points="0,150 ' + pts + ' 300,150" fill="#a16207"/><line x1="0" y1="10" x2="300" y2="10" stroke="#0ea5e9" stroke-width="1"/><circle id="sub" r="5" fill="#f97316" stroke="#fff" stroke-width="2"/></svg>' +
+      '<label>🚢 ระยะจากชายฝั่ง <b id="ox"></b><input type="range" id="x" min="0" max="100" step="1" value="8"></label><div class="o"></div>';
+    var r = $('#x', el), f = function () {
+      var x = Number(r.value), d = 0; for (var i = 1; i < P.length; i++) if (x <= P[i][0]) { var a = P[i - 1], b = P[i]; d = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); break; }
+      var z = Z.filter(function (q) { return x >= q[0] && x <= q[1]; })[0];
+      $('#ox', el).textContent = x + '%'; var c = $('#sub', el); c.setAttribute('cx', x * 3); c.setAttribute('cy', 10 + d * 12);
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('อยู่ในเขต', z[2], 'var(--brand)') + stat('ความลึกตามตำรา', z[3], '#1e3a8a') + stat('ความลาด', z[4], 'var(--earth)') + '</div><div>' + z[5] + '</div><div class="small muted">ภาพตัดขวางย่อส่วนเพื่อการเรียนรู้ ความลึกจริงแต่ละที่ต่างกัน</div>';
+    };
+    r.oninput = f; f();
+  },
+  hjul: function (el) {
+    var E = [[0.001, 150], [0.01, 60], [0.05, 25], [0.2, 18], [0.5, 20], [1, 25], [10, 90], [100, 300], [1000, 900]];
+    var D = [[0.001, 0.01], [0.01, 0.1], [0.1, 1], [1, 10], [10, 70], [100, 250], [1000, 800]];
+    var lg = function (v) { return Math.log(v) / Math.LN10; };
+    var at = function (T, s) { var x = lg(s); for (var i = 1; i < T.length; i++) if (x <= lg(T[i][0])) { var a = T[i - 1], b = T[i], t = (x - lg(a[0])) / (lg(b[0]) - lg(a[0])); return Math.pow(10, lg(a[1]) + t * (lg(b[1]) - lg(a[1]))); } return T[T.length - 1][1]; };
+    var nm = function (s) { return s < 0.004 ? 'ดินเหนียว (clay)' : s < 0.0625 ? 'ทรายแป้ง (silt)' : s < 2 ? 'ทราย (sand)' : s < 64 ? 'กรวด (gravel)' : 'ก้อนหิน (cobble/boulder)'; };
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ห้องทดลองความเร็วน้ำ–ขนาดตะกอน (ภาพที่ 1.29)</h3>' +
+      '<label>🪨 ขนาดตะกอน <b id="hs"></b><input type="range" id="s" min="-3" max="3" step="0.05" value="-1"></label>' +
+      '<label>💧 ความเร็วน้ำ <b id="hv"></b><input type="range" id="v" min="-1" max="3" step="0.05" value="1.3"></label><div class="o"></div>';
+    var rs = $('#s', el), rv = $('#v', el), f = function () {
+      var s = Math.pow(10, Number(rs.value)), v = Math.pow(10, Number(rv.value)), e = at(E, s), d = at(D, s);
+      $('#hs', el).textContent = (s < 0.1 ? s.toPrecision(2) : s < 10 ? s.toFixed(1) : Math.round(s)) + ' มม. • ' + nm(s);
+      $('#hv', el).textContent = (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ซม./วินาที';
+      var st = v >= e ? ['กัดเซาะ (erosion)', 'var(--bad)', 'น้ำเร็วพอจะยกตะกอนขนาดนี้ขึ้นจากท้องน้ำ'] : v >= d ? ['พัดพา (transport)', 'var(--brand)', 'ตะกอนที่ลอยอยู่แล้วยังถูกพาไปต่อได้ แต่น้ำไม่เร็วพอจะกัดเซาะใหม่'] : ['ตกตะกอน (deposition)', 'var(--earth)', 'น้ำช้าเกินกว่าจะพาไป ตะกอนตกลงทับถม'];
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ผลลัพธ์', st[0], st[1]) + stat('ต้องเร็วอย่างน้อย (กัดเซาะ)', Math.round(e) + ' ซม./วิ') + stat('ต่ำกว่านี้ตกตะกอน', (d < 1 ? d.toFixed(2) : Math.round(d)) + ' ซม./วิ') + '</div><div>' + st[2] + (s < 0.004 && v < e ? '<br>🧲 ดินเหนียวต้องใช้น้ำเร็วกว่าทรายจึงจะกัดเซาะได้ เพราะมีแรงเกาะยึด (cohesive force) แต่ลอยแล้วจะแขวนลอยไปได้ไกลมาก' : '') + '</div><div class="small muted">ค่าประมาณจากกราฟ Hjulström เพื่อการเรียนรู้</div>';
+    };
+    rs.oninput = f; rv.oninput = f; f();
+  },
   quake: function (el) {
     var R = [[0, 1.9, 'ไม่รู้สึก', 'ไม่มี ไม่สามารถรู้สึกได้', '8,000 ครั้ง/วัน'], [2, 2.9, 'เบามาก', 'คนทั่วไปมักไม่รู้สึก แต่ตรวจจับได้ง่าย', '1,000 ครั้ง/วัน'], [3, 3.9, 'เบา', 'คนส่วนใหญ่รู้สึกได้ บางครั้งเสียหายได้บ้าง', '49,000 ครั้ง/ปี'],
       [4, 4.9, 'เบา/ไม่แรง', 'ข้าวของในบ้านสั่นไหวชัดเจน เสียหายได้ปานกลาง', '6,200 ครั้ง/ปี'], [5, 5.9, 'ปานกลาง', 'สิ่งก่อสร้างไม่มั่นคงเสียหายมาก สิ่งก่อสร้างมั่นคงไม่มีปัญหา', '800 ครั้ง/ปี'], [6, 6.9, 'แรง', 'เสียหายค่อนข้างรุนแรงในรัศมีราว 80 กม.', '120 ครั้ง/ปี'],
