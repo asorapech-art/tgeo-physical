@@ -341,6 +341,25 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  risk: function (el) {
+    var F = ['ประชากรหนาแน่นสูง', 'ขาดความเข้าใจธรรมชาติของพื้นที่', 'ขาดความรู้พื้นฐานด้านภัยธรรมชาติ', 'ไม่ตระหนักภัย ไม่ตอบสนองการเตือนภัย', 'ไม่มีระบบเตือนภัย', 'ช่องทางสื่อสารไม่มีประสิทธิภาพ', 'ขาดหน่วยงานฉุกเฉินที่พร้อม', 'ไม่มีประกันภัย', 'อาคารไม่ออกแบบรองรับภัย', 'สังคมขาดระเบียบวินัย'];
+    var PR = { jp: [0], ht: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] };
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>ภัย × ความเปราะบาง = ความเสี่ยง</h3>' +
+      '<div class="wtabs"><button class="btn-ghost btn-sm" data-p="jp">🇯🇵 แบบญี่ปุ่น</button><button class="btn-ghost btn-sm" data-p="ht">🇭🇹 แบบเฮติ</button><button class="btn-ghost btn-sm" data-p="cl">ล้างค่า</button></div>' +
+      '<label>🌋 ขนาดของภัย (magnitude) <b class="bm"></b>/10<input type="range" class="rm" min="1" max="10" value="7"></label>' +
+      '<div class="small" style="display:grid;gap:3px;margin:6px 0"><b>ปัจจัยที่ขยายความเปราะบาง (ตำรา น.226)</b>' + F.map(function (x, i) { return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-f="' + i + '" style="width:auto;flex-shrink:0"> ' + x + '</label>'; }).join('') + '</div><div class="o"></div>';
+    var f = function () {
+      var m = +$('.rm', el).value, n = $$('[data-f]', el).filter(function (c) { return c.checked; }).length, V = n / 10;
+      $('.bm', el).textContent = m;
+      var R = Math.round(m * 10 * (0.15 + 0.85 * V)), col = R >= 60 ? '#dc2626' : R >= 30 ? '#d97706' : '#16a34a';
+      var rec = V <= 0.2 ? 'ฟื้นตัวเร็ว (ช่วยเหลือตัวเองได้)' : V <= 0.6 ? 'ฟื้นตัวปานกลาง' : 'ฟื้นตัวช้ามาก ต้องพึ่งความช่วยเหลือจากภายนอก = <b>ภัยพิบัติ</b>';
+      $('.o', el).innerHTML = '<div class="w" style="border-left:6px solid ' + col + '">ความเปราะบาง <b>' + n + '/10</b> → ความเสี่ยง <b style="font-size:20px;color:' + col + '">' + R + '</b>/100' +
+        '<div style="height:10px;background:#e5e7eb;border-radius:6px;margin:6px 0"><div style="height:10px;width:' + R + '%;background:' + col + ';border-radius:6px"></div></div><div>🔁 การฟื้นตัว: ' + rec + '</div>' +
+        '<div class="small">ภัยขนาดเท่ากัน แต่ชุมชนเปราะบางกว่าเสี่ยงกว่า — แบบเดียวกับแผ่นดินไหวญี่ปุ่นกับเฮติ</div></div><div class="small muted">ค่าเป็นแบบจำลองเพื่อการเรียนรู้ ไม่ใช่สูตรมาตรฐาน • ความเสี่ยงเพิ่มขึ้นตามความเปราะบาง (ชวนคิด น.226 กราฟ 1)</div>';
+    };
+    $$('[data-p]', el).forEach(function (b) { b.onclick = function () { var a = PR[b.dataset.p] || []; $$('[data-f]', el).forEach(function (c) { c.checked = a.indexOf(+c.dataset.f) >= 0; }); $$('[data-p]', el).forEach(function (x) { x.classList.toggle('on', x === b); }); f(); }; });
+    $$('input', el).forEach(function (i) { i.oninput = f; i.onchange = f; }); f();
+  },
   sdg: function (el) {
     var A = [
       ['⚫ สร้างโรงไฟฟ้าถ่านหินใหม่', 3, 1, -3, 'ขัด SDG 7, 13'], ['☀️ โซลาร์ฟาร์มชุมชน', 1, 1, 2, 'SDG 7, 13'],
