@@ -267,9 +267,20 @@ var API = {
     admin(p.token);
     var res = {}; data('RES').forEach(function (r) { var k = sid(r[0]); (res[k] = res[k] || {})[sid(r[3])] = { pre: r[4], post: r[5], first: r[6], n: r[7], ex: r[8], pass: r[9] === 'ผ่าน', cert: r[10] }; });
     var prog = {}; data('PROG').forEach(function (r) { prog[sid(r[0])] = { done: num(r[3]), cur: r[4], pts: num(r[5]), at: fmt(r[6]) }; });
-    return data('STU').filter(function (r) { return !p.room || r[4] === p.room || (p.room === 'นางรอง' && r[11] !== 'ภายนอก') || (p.room.indexOf('ม.') === 0 && p.room.indexOf('/') < 0 && String(r[4]).indexOf(p.room + '/') === 0); }).map(function (r) {
+    return data('STU').filter(function (r) { return roomMatch(r, p.room); }).map(function (r) {
       var id = sid(r[0]), ext = r[11] === 'ภายนอก';
       return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), last: fmt(r[9]), logins: num(r[10]), type: ext ? 'ภายนอก' : 'นางรอง', school: String(r[12] || ''), province: String(r[13] || ''), grade: String(r[14] || ''), units: res[id] || {}, prog: prog[id] || null };
+    }).sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; });
+  },
+  /** งานรายหน่วย: ความก้าวหน้าทุกขั้นตอน + ใบงาน ของนักเรียนทุกคนในหน่วยที่เลือก */
+  adminUnit: function (p) {
+    admin(p.token);
+    var code = String(p.unit || ''), prog = {}, task = {};
+    data('PROG').forEach(function (r) { prog[sid(r[0])] = safe(r[7]); });
+    data('TASK').forEach(function (r, i) { if (sid(r[4]) === code) task[sid(r[1])] = { row: i + 2, at: fmt(r[0]), text: r[5], file: r[6], score: r[8] === '' ? null : num(r[8]), max: num(r[9]) || 10, fb: r[10] }; });
+    return data('STU').filter(function (r) { return roomMatch(r, p.room); }).map(function (r) {
+      var id = sid(r[0]), pr = prog[id] || {}, ext = r[11] === 'ภายนอก';
+      return { id: id, name: r[1] + r[2] + ' ' + r[3], room: r[4], no: num(r[5]), type: ext ? 'ภายนอก' : 'นางรอง', school: String(r[12] || ''), u: (pr.units || {})[code] || null, task: task[id] || null };
     }).sort(function (a, b) { return a.room < b.room ? -1 : a.room > b.room ? 1 : a.no - b.no; });
   },
   adminTasks: function (p) {
@@ -357,6 +368,7 @@ function auth(t) {
   CacheService.getScriptCache().put('t_' + t, raw, TTL);
   return JSON.parse(raw);
 }
+function roomMatch(r, room) { return !room || r[4] === room || (room === 'นางรอง' && r[11] !== 'ภายนอก') || (room === 'ภายนอก' && r[11] === 'ภายนอก') || (room.indexOf('ม.') === 0 && room.indexOf('/') < 0 && String(r[4]).indexOf(room + '/') === 0); }
 function admin(t) { if (!t || !CacheService.getScriptCache().get('a_' + t)) throw new Error('SESSION_EXPIRED'); }
 function toStudent(v) { return { id: sid(v[0]), prefix: v[1], first: v[2], last: v[3], room: v[4], no: num(v[5]), type: v[11] === 'ภายนอก' ? 'ภายนอก' : 'นางรอง', school: String(v[12] || ''), province: String(v[13] || ''), grade: String(v[14] || '') }; }
 function grades(s) { return String(s.grades || 'ม.1,ม.2,ม.3,ม.4,ม.5,ม.6').split(',').map(trim).filter(String); }

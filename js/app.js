@@ -209,11 +209,11 @@ function lessonView(u, li) {
 function pageReady() { var pg = LES.L.pages[LES.p]; return LES.done || (pg.w || []).every(function (w, i) { return w.t !== 'check' || LES.ans[LES.p + '_' + i] !== undefined; }); }
 function drawPage() {
   var L = LES.L, p = LES.p, pg = L.pages[p], n = L.pages.length;
-  render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><div class="muted small mitr">📖 ' + esc(LES.u.code) + '.' + (LES.li + 1) + ' ' + esc(L.title) + ' • หน้า ' + (p + 1) + '/' + n + '</div>' +
+  render('<button class="btn-ghost btn-sm" id="bBack">' + (LES.teacher ? '← มุมมองครู' : '← แผนที่หน่วย') + '</button><div class="card" style="margin-top:10px"><div class="muted small mitr">' + (LES.teacher ? '👁 มุมมองครู • ' : '') + '📖 ' + esc(LES.u.code) + '.' + (LES.li + 1) + ' ' + esc(L.title) + ' • หน้า ' + (p + 1) + '/' + n + '</div>' +
     '<div class="pgbar">' + L.pages.map(function (_, i) { return '<i class="' + (i < p ? 'on' : i === p ? 'cur' : '') + '"></i>'; }).join('') + '</div>' +
     '<h2>' + esc(pg.t) + '</h2><div class="content">' + (pg.html || '') + '</div>' + (pg.w || []).map(function (w, i) { return '<div id="w' + i + '">' + W(w, p, i) + '</div>'; }).join('') +
-    '<div class="navbar"><button class="btn-ghost" id="bPrev" ' + (p ? '' : 'disabled') + '>◀ ก่อนหน้า</button><span class="small muted" id="nmsg"></span><button class="btn" id="bNext">' + (p === n - 1 ? 'จบเนื้อหา → เล่นเกม' : 'ถัดไป ▶') + '</button></div></div>');
-  $('#bBack').onclick = function () { openUnit(LES.u.code); };
+    '<div class="navbar"><button class="btn-ghost" id="bPrev" ' + (p ? '' : 'disabled') + '>◀ ก่อนหน้า</button><span class="small muted" id="nmsg"></span><button class="btn" id="bNext">' + (p === n - 1 ? (LES.teacher ? 'จบบทเรียน ← กลับ' : 'จบเนื้อหา → เล่นเกม') : 'ถัดไป ▶') + '</button></div></div>');
+  $('#bBack').onclick = function () { LES.teacher ? teacherUnit(LES.u) : openUnit(LES.u.code); };
   $('#bPrev').onclick = function () { LES.p--; drawPage(); };
   $('#bNext').onclick = nextPage;
   refreshNav();
@@ -221,6 +221,7 @@ function drawPage() {
 function refreshNav() { var ok = pageReady(); $('#bNext').disabled = !ok; $('#nmsg').textContent = ok ? '' : '🤔 ตอบคำถามในหน้านี้ก่อน'; }
 function nextPage() {
   if (LES.p < LES.L.pages.length - 1) { LES.p++; return drawPage(); }
+  if (LES.teacher) return teacherUnit(LES.u);
   var st = 'L' + (LES.li + 1) + 'C', u = LES.u, li = LES.li;
   var go = function () { gameView(u, li); };
   if (LES.done) return go();
@@ -666,8 +667,8 @@ function adminOpen() {
   $('#bA').onclick = function () { call('adminLogin', { password: $('#ap').value }).then(function (r) { ADM = r; adminStudents(); }); };
   $('#bH').onclick = function () { ME ? goHome() : showLogin(); };
 }
-function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
-function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
+function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
+function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
 function adminStudents(room) {
   room = room || '';
   call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
@@ -691,6 +692,92 @@ function adminTasks(status) {
     bindTabs(); $$('[data-ts]').forEach(function (b) { b.onclick = function () { adminTasks(b.dataset.ts); }; });
     $$('[data-g]').forEach(function (b) { b.onclick = function () { var r = b.dataset.g; call('adminGrade', { token: ADM.token, row: r, score: $('#s' + r).value, feedback: $('#f' + r).value }).then(function () { toast('✅ บันทึกแล้ว'); }); }; });
   });
+}
+
+/* ---------- ครู: งานรายหน่วย + ดูเนื้อหา/เฉลย ---------- */
+var AU = { code: null, room: '', only: false, open: {} };
+function roomOpts(cur) {
+  var opts = [['', 'ทุกคน'], ['นางรอง', 'นักเรียน' + CFG.schoolName + ' ทั้งหมด'], ['ภายนอก', 'นักเรียนโรงเรียนอื่น']].concat(CFG.grades.map(function (g) { return [g, g + ' ทุกห้อง']; })).concat(CFG.classes.map(function (r) { return [r, r]; }));
+  return opts.map(function (o) { return '<option value="' + esc(o[0]) + '" ' + (o[0] === cur ? 'selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+}
+function pctCell(rec, pass) { if (!rec || rec.best === undefined) return '<span class="muted">-</span>'; return '<b style="color:' + (rec.best >= pass ? 'var(--ok)' : 'var(--earth)') + '">' + rec.best + '</b><small class="muted">×' + (rec.n || 1) + '</small>'; }
+function adminUnits(code) {
+  if (code) AU.code = code;
+  if (!AU.code) { var ou = openUnits(); AU.code = ou.length ? ou[ou.length - 1].code : CFG.outline[0].code; }
+  var o = CFG.outline.filter(function (x) { return x.code === AU.code; })[0] || CFG.outline[0], isOpen = o.status === 'เปิด';
+  var chips = '<div class="wtabs" style="flex-wrap:wrap">' + CFG.outline.map(function (x) { return '<button class="btn-ghost btn-sm ' + (x.code === AU.code ? 'on' : '') + '" data-uc="' + esc(x.code) + '" title="' + esc(x.title) + '">' + (x.status === 'เปิด' ? '' : '🔒 ') + esc(x.code) + '</button>'; }).join('') + '</div>';
+  var head = adminTabs('u') + '<div class="card"><div class="small muted">เลือกหน่วย (🔒 = ยังไม่เปิดให้นักเรียน)</div>' + chips +
+    '<h3 style="margin:10px 0 4px">หน่วย ' + esc(o.code) + ' ' + esc(o.title) + '</h3><div class="small muted">ตำราหน้า ' + esc(o.pages) + ' • สถานะ: ' + esc(o.status) + '</div>' +
+    '<div class="row" style="margin-top:8px"><button class="btn btn-sm" id="bPv">👁 ดูเนื้อหา เฉลย และคลังข้อสอบหน่วยนี้</button></div></div>';
+  var bindHead = function () { bindTabs(); $$('[data-uc]').forEach(function (b) { b.onclick = function () { AU.open = {}; adminUnits(b.dataset.uc); }; }); $('#bPv').onclick = function () { getUnit(AU.code).then(teacherUnit).catch(function () {}); }; };
+  if (!isOpen) { render(head + '<div class="card"><p class="muted">หน่วยนี้ยังไม่เปิดให้นักเรียนเรียน จึงยังไม่มีงานของนักเรียน — กด 👁 เพื่อดูเนื้อหาได้หากมีไฟล์แล้ว</p></div>'); return bindHead(); }
+  Promise.all([call('adminUnit', { token: ADM.token, unit: AU.code, room: AU.room }), getUnit(AU.code).catch(function () { return null; })]).then(function (res) {
+    var list = res[0], u = res[1], nl = u ? u.lessons.length : 0, pass = CFG.passPercent, gp = CFG.gamePass;
+    var act = list.filter(function (s) { return s.u || s.task; }), shown = AU.only ? act : list;
+    var avg = function (f) { var v = act.map(f).filter(function (x) { return typeof x === 'number'; }); return v.length ? Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length) + '%' : '-'; };
+    var nPass = act.filter(function (s) { return s.u && s.u.post && s.u.post.best >= pass; }).length, tk = list.filter(function (s) { return s.task; }), wait = tk.filter(function (s) { return s.task.score === null; }).length;
+    var sum = '<div class="ssts">' + stat('เริ่มหน่วยแล้ว', act.length + '/' + list.length + ' คน') + stat('ผ่านหน่วย 🏅', nPass + ' คน', 'var(--ok)') + stat('ก่อนเรียนเฉลี่ย', avg(function (s) { return s.u && s.u.pre ? s.u.pre.p : null; }), '#7c3aed') + stat('หลังเรียนเฉลี่ย (ดีสุด)', avg(function (s) { return s.u && s.u.post ? s.u.post.best : null; }), 'var(--ok)') + stat('ใบงาน ส่ง/รอตรวจ', tk.length + ' / ' + wait, 'var(--earth)') + '</div>';
+    var th = '<tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ</th><th>ก่อน</th>';
+    for (var i = 1; i <= nl; i++) th += '<th>บท ' + i + '<br><small>📖 🎮 ✍️</small></th>';
+    th += '<th>หลัง<br><small>ดีสุด×ครั้ง</small></th><th>ใบงาน</th><th>🏅</th></tr>';
+    var rows = shown.map(function (s) {
+      var x = s.u || { steps: {} }, st = x.steps || {}, h = '<tr><td>' + esc(s.room) + '</td><td>' + (s.no || '-') + '</td><td>' + esc(s.name) + (s.type === 'ภายนอก' ? '<br><small class="muted">' + esc(s.school) + '</small>' : '') + '</td><td>' + (x.pre ? x.pre.p + '%' : '<span class="muted">-</span>') + '</td>';
+      for (var i = 1; i <= nl; i++) { var c = st['L' + i + 'C'], g = st['L' + i + 'G'], e = st['L' + i + 'E']; h += '<td style="white-space:nowrap">' + (c && c.done ? '✅' : '▫️') + ' ' + pctCell(g, gp) + ' ' + pctCell(e, pass) + '</td>'; }
+      var t = s.task, tc = !t ? '<span class="muted">-</span>' : '<button class="btn-ghost btn-sm" data-tk="' + esc(s.id) + '">' + (t.score === null ? '🟠 รอตรวจ' : '✅ ' + t.score + '/' + t.max) + '</button>';
+      h += '<td>' + pctCell(x.post, pass) + '</td><td>' + tc + '</td><td>' + (x.cert ? '🏅' : '') + '</td></tr>';
+      if (t && AU.open[s.id]) h += '<tr><td colspan="' + (7 + nl) + '" style="background:#fffbeb;text-align:left"><b>ใบงาน</b> <small class="muted">ส่งเมื่อ ' + esc(t.at) + '</small><div style="white-space:pre-wrap;margin:6px 0">' + esc(t.text) + '</div>' + (t.file ? '<a href="' + esc(t.file) + '" target="_blank" rel="noopener">📎 เปิดไฟล์แนบ</a>' : '') +
+        '<div class="row" style="margin-top:8px"><input type="number" min="0" max="' + t.max + '" value="' + (t.score === null ? '' : t.score) + '" style="width:90px" id="s' + t.row + '"> / ' + t.max + '<input placeholder="ความเห็นครู" value="' + esc(t.fb || '') + '" class="grow" id="f' + t.row + '"><button class="btn btn-sm" data-g="' + t.row + '">บันทึก</button></div></td></tr>';
+      return h;
+    }).join('');
+    render(head + '<div class="card">' + sum + '<div class="row" style="margin-top:10px"><select id="ar" style="width:auto">' + roomOpts(AU.room) + '</select><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="only" style="width:auto" ' + (AU.only ? 'checked' : '') + '> เฉพาะคนที่เริ่มหน่วยนี้แล้ว</label><span class="grow"></span><button class="btn-ghost btn-sm" id="csv">📋 คัดลอกเป็นตาราง</button></div>' +
+      '<div class="small muted" style="margin:6px 0">📖 อ่านครบ • 🎮 เกม • ✍️ แบบฝึก — ตัวเลข = ร้อยละที่ดีที่สุด ×จำนวนครั้ง (เขียว = ผ่านเกณฑ์) • แตะปุ่มใบงานเพื่ออ่านและให้คะแนน</div>' +
+      '<div class="tablewrap"><table>' + th + (rows || '<tr><td colspan="' + (7 + nl) + '" class="muted">ไม่มีข้อมูล</td></tr>') + '</table></div></div>');
+    bindHead();
+    $('#ar').onchange = function () { AU.room = this.value; adminUnits(); };
+    $('#only').onchange = function () { AU.only = this.checked; adminUnits(); };
+    $$('[data-tk]').forEach(function (b) { b.onclick = function () { AU.open[b.dataset.tk] = !AU.open[b.dataset.tk]; adminUnits(); }; });
+    $$('[data-g]').forEach(function (b) { b.onclick = function () { var r = b.dataset.g; call('adminGrade', { token: ADM.token, row: r, score: $('#s' + r).value, feedback: $('#f' + r).value }).then(function () { toast('✅ บันทึกแล้ว'); adminUnits(); }); }; });
+    $('#csv').onclick = function () {
+      var hd = ['ห้อง', 'เลขที่', 'เลขประจำตัว', 'ชื่อ', 'ก่อนเรียน'];
+      for (var i = 1; i <= nl; i++) hd.push('บท' + i + ' อ่าน', 'บท' + i + ' เกม', 'บท' + i + ' แบบฝึก');
+      hd.push('หลังเรียนดีสุด', 'จำนวนครั้ง', 'ใบงาน', 'เกียรติบัตร');
+      var t = [hd.join('\t')].concat(shown.map(function (s) { var x = s.u || { steps: {} }, st = x.steps || {}, r = [s.room, s.no, s.id, s.name, x.pre ? x.pre.p : ''];
+        for (var i = 1; i <= nl; i++) { var c = st['L' + i + 'C'], g = st['L' + i + 'G'], e = st['L' + i + 'E']; r.push(c && c.done ? 'ครบ' : '', g ? g.best : '', e ? e.best : ''); }
+        r.push(x.post ? x.post.best : '', x.post ? x.post.n : '', s.task ? (s.task.score === null ? 'รอตรวจ' : s.task.score + '/' + s.task.max) : '', x.cert || ''); return r.join('\t'); })).join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้'); }); };
+  });
+}
+function bankHTML(items, test) {
+  return items.map(function (q, n) { var src = test ? q[3] : '', e = test ? q[4] : q[3];
+    return '<div class="w ' + (/TGeo/.test(src) ? 'exam' : '') + '">' + (src ? '<span class="wtag">' + esc(src) + '</span>' : '') + '<div class="q">' + (n + 1) + '. ' + esc(q[0]) + '</div>' +
+      q[1].map(function (c, ci) { return '<div class="opt ' + (ci === q[2] ? 'right' : 'dim') + '" style="cursor:default"><b>' + 'ABCD'[ci] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (e ? '<div class="fb ok">' + esc(e).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('');
+}
+function teacherUnit(u, show) {
+  var gameTxt = function (g) { if (!g) return ''; if (g.type === 'tf') return g.items.map(function (it) { return '<li>' + esc(it[0]) + ' — <b>' + (it[1] ? 'ถูก' : 'ผิด') + '</b> <small class="muted">' + esc(it[2] || '') + '</small></li>'; }).join('');
+    if (g.type === 'match') return g.pairs.map(function (it) { return '<li>' + esc(it[0]) + ' ↔ <b>' + esc(it[1]) + '</b></li>'; }).join('');
+    if (g.type === 'sort') return g.items.map(function (it) { return '<li>' + esc(it[0]) + ' → <b>' + esc(g.cats[it[1]]) + '</b></li>'; }).join('');
+    return '<li class="muted">เกมระบุชนิดหิน (สุ่มจากภาพ)</li>'; };
+  var h = '<button class="btn-ghost btn-sm" id="bBack">← งานรายหน่วย</button><div class="hero" style="margin-top:10px;background:linear-gradient(160deg,' + (u.color || '#0e5a6b') + ',#0a3f4c)"><div class="mitr" style="opacity:.85">👁 มุมมองครู • หน่วย ' + esc(u.code) + ' • ตำราหน้า ' + esc(u.pages) + '</div><h1 style="font-size:26px">' + esc(u.icon || '') + ' ' + esc(u.title) + '</h1><p style="margin:0">🎯 ' + esc(u.goal) + '</p></div>' +
+    '<div class="card" style="margin-top:14px"><div class="steps">';
+  u.lessons.forEach(function (l, i) {
+    h += '<div class="lessonhead">บทเรียน ' + u.code + '.' + (i + 1) + ' ' + esc(l.title) + '</div>' +
+      '<div class="st open"><div class="ic">📖</div><div class="grow"><b>เนื้อหา</b><small>' + l.pages.length + ' หน้า • เปิดดูได้ทุกหน้า เฉลยแสดงอยู่แล้ว</small></div><button class="btn btn-sm" data-pl="' + i + '">เปิดดู</button></div>' +
+      '<div class="st open"><div class="ic">🎮</div><div class="grow"><b>เกม: ' + esc(l.game.title) + '</b><small>เฉลยเกม</small></div><button class="btn-ghost btn-sm" data-sh="g' + i + '">' + (show === 'g' + i ? 'ซ่อน' : 'ดูเฉลย') + '</button></div>' + (show === 'g' + i ? '<ul class="small">' + gameTxt(l.game) + '</ul>' : '') +
+      '<div class="st open"><div class="ic">✍️</div><div class="grow"><b>แบบฝึกหัด</b><small>' + l.exercise.length + ' ข้อ</small></div><button class="btn-ghost btn-sm" data-sh="e' + i + '">' + (show === 'e' + i ? 'ซ่อน' : 'ดูเฉลย') + '</button></div>' + (show === 'e' + i ? bankHTML(l.exercise, false) : '');
+  });
+  var real = u.test.filter(function (q) { return /TGeo/.test(q[3]); }).length;
+  h += '<div class="lessonhead">คลังข้อสอบก่อน/หลังเรียน</div><div class="st open"><div class="ic">📝</div><div class="grow"><b>คลังข้อสอบ ' + u.test.length + ' ข้อ</b><small>ข้อสอบจริง TGeo ' + real + ' ข้อ • ระบบสุ่ม ' + Math.min(CFG.testCount, u.test.length) + ' ข้อต่อครั้ง</small></div><button class="btn-ghost btn-sm" data-sh="t">' + (show === 't' ? 'ซ่อน' : 'ดูทั้งหมด') + '</button></div>' + (show === 't' ? bankHTML(u.test, true) : '');
+  if (u.task) h += '<div class="lessonhead">ใบงาน</div><div class="w"><b>📎 ' + esc(u.task.title) + '</b> <small class="muted">คะแนนเต็ม ' + (u.task.max || 10) + '</small><div class="content">' + u.task.html + '</div></div>';
+  render(h + '</div></div>');
+  $('#bBack').onclick = function () { adminUnits(u.code); };
+  $$('[data-pl]').forEach(function (b) { b.onclick = function () { teacherLesson(u, Number(b.dataset.pl)); }; });
+  $$('[data-sh]').forEach(function (b) { b.onclick = function () { teacherUnit(u, show === b.dataset.sh ? null : b.dataset.sh); }; });
+}
+function teacherLesson(u, li) {
+  var L = u.lessons[li], ans = {};
+  L.pages.forEach(function (pg, p) { (pg.w || []).forEach(function (w, i) { if (w.t === 'check') ans[p + '_' + i] = w.a; }); });
+  LES = { u: u, li: li, L: L, p: 0, ans: ans, done: true, teacher: true };
+  drawPage();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
