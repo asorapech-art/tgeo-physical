@@ -341,6 +341,28 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  enso: function (el) {
+    var M = {
+      n: ['ปกติ', 'ลมค้าตะวันออกพัดปกติ ดันน้ำอุ่นไปสะสมฝั่งตะวันตก (อินโดนีเซีย ออสเตรเลีย) อากาศลอยตัว ฝนตกฝั่งตะวันตก • ฝั่งเปรูมีน้ำเย็นยกตัว (upwelling) ปลาชุม', 2, 70, 'ใกล้ 0', ['🇹🇭🇮🇩 ไทย อินโดนีเซีย: ฝนตามฤดู', '🇵🇪 เปรู: น้ำเย็น แพลงก์ตอนมาก ปลาชุม', '🇦🇺 ออสเตรเลียตะวันออก: ฝนปกติ']],
+      e: ['เอลนีโญ (El Niño)', 'ลมค้าตะวันออกเฉียงใต้<b>อ่อนกำลัง</b> น้ำอุ่นไหลย้อนไปแปซิฟิกตะวันออก กระแสน้ำเย็นเปรูอ่อนลง อุณหภูมิผิวน้ำชายฝั่งเปรูสูงขึ้น เมฆฝนย้ายไปตะวันออก', 0.7, 230, 'ติดลบ (ตาฮิตีต่ำกว่าดาร์วิน)', ['🇹🇭🇮🇩🇵🇭 ไทย อินโดนีเซีย ฟิลิปปินส์ ออสเตรเลียเหนือ: <b>แห้งแล้ง</b> ไฟป่า', '🇮🇳 เอเชียใต้: มรสุมอ่อน <b>คลื่นความร้อน</b> (2569 ข้อ 33)', '🇵🇪 เปรู–เอกวาดอร์: ฝนตกหนัก น้ำท่วม <b>ปลาลดลง</b>', '🪸 น้ำทะเลอุ่นผิดปกติ → <b>ปะการังฟอกขาว</b> (2568 ข้อ 40)']],
+      l: ['ลานีญา (La Niña)', 'ตรงข้ามเอลนีโญ: ลมค้า<b>แรงกว่าปกติ</b> ดันน้ำอุ่นไปสะสมฝั่งตะวันตกมากขึ้น ฝั่งเปรู–เอกวาดอร์น้ำเย็นยกตัวต่อเนื่องและรุนแรง อุณหภูมิผิวน้ำต่ำกว่าปกติ', 3.5, 40, 'เป็นบวก (ตาฮิตีสูงกว่าดาร์วิน)', ['🇹🇭🇮🇩 ไทย อินโดนีเซีย ออสเตรเลีย: <b>ฝนมากกว่าปกติ</b> น้ำท่วม', '🇵🇪🇨🇱 เปรู ชิลี: แห้งแล้ง แต่น้ำเย็นธาตุอาหารมาก <b>จับปลาได้มากขึ้น</b> (2569 ข้อ 38)']]
+    };
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>แปซิฟิกเขตร้อน: ปกติ • เอลนีโญ • ลานีญา</h3><div class="wtabs"><button class="btn-ghost btn-sm" data-m="n">ปกติ</button><button class="btn-ghost btn-sm" data-m="e">🔥 เอลนีโญ</button><button class="btn-ghost btn-sm" data-m="l">🌊 ลานีญา</button></div><div class="ev"></div><div class="o"></div>';
+    var f = function (m) {
+      var d = M[m];
+      $$('[data-m]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.m === m); });
+      var aw = 30 + d[2] * 25, cx = d[3];
+      $('.ev', el).innerHTML = '<svg viewBox="0 0 320 170" style="width:100%;border-radius:12px;background:#e0f2fe"><rect x="0" y="0" width="320" height="70" fill="#f0f9ff"/>' +
+        '<ellipse cx="' + cx + '" cy="28" rx="38" ry="14" fill="#94a3b8"/><text x="' + (cx - 14) + '" y="31" font-size="8" fill="#fff">🌧️ ฝน</text>' +
+        '<line x1="' + (160 + aw / 2) + '" y1="58" x2="' + (160 - aw / 2) + '" y2="58" stroke="#0f172a" stroke-width="' + (1 + d[2]) + '" marker-end="url(#ea)"/><text x="120" y="47" font-size="7" fill="#0f172a">ลมค้าตะวันออก ' + (d[2] < 1 ? '(อ่อน)' : d[2] > 3 ? '(แรง)' : '') + '</text>' +
+        '<defs><marker id="ea" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6Z" fill="#0f172a"/></marker><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>' +
+        '<polygon points="20,70 300,70 300,' + (70 + (m === 'e' ? 40 : m === 'l' ? 12 : 22)) + ' 20,' + (70 + (m === 'e' ? 45 : m === 'l' ? 70 : 60)) + '" fill="' + (m === 'e' ? '#f87171' : 'url(#wg)') + '" opacity=".85"/>' +
+        '<text x="24" y="85" font-size="7" fill="#fff">น้ำอุ่น</text><text x="245" y="' + (m === 'l' ? 80 : 85) + '" font-size="7" fill="#fff">' + (m === 'e' ? 'น้ำอุ่น' : 'น้ำเย็นยกตัว') + '</text>' +
+        '<rect x="0" y="70" width="20" height="100" fill="#a16207"/><rect x="300" y="70" width="20" height="100" fill="#a16207"/><text x="2" y="165" font-size="7" fill="#fff">อินโดฯ</text><text x="302" y="165" font-size="7" fill="#fff">เปรู</text><text x="120" y="160" font-size="7" fill="#334155">ชั้นเทอร์โมไคลน์ (เส้นแบ่งน้ำอุ่น–น้ำเย็น)</text></svg>';
+      $('.o', el).innerHTML = '<p><b>' + d[0] + '</b>: ' + d[1] + '</p><div class="ssts">' + stat('ดัชนี SOI', d[4], m === 'e' ? 'var(--bad)' : m === 'l' ? '#0284c7' : 'var(--ok)') + '</div><ul>' + d[5].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><div class="small muted">ตำรา น.163–164 • SOI = ความต่างความกดอากาศตาฮิตี (แปซิฟิก) กับดาร์วิน (ออสเตรเลีย)</div>';
+    };
+    $$('[data-m]', el).forEach(function (b) { b.onclick = function () { f(b.dataset.m); }; }); f('n');
+  },
   storm: function (el) {
     var K = [['ไซโคลนนาร์กิส (พ.ค. 2551)', 215, '146,000'], ['ไต้ฝุ่นเกย์ (พ.ย. 2532)', 260, '1,060'], ['เฮอร์ริเคนแคทรีนา (ส.ค. 2548)', 280, '1,836'], ['เฮอร์ริเคนแซนดี้ (ต.ค. 2555)', 280, 'มากกว่า 100'], ['ซูเปอร์ไต้ฝุ่นไห่เยี่ยน (พ.ย. 2556)', 315, 'ราว 4,000+']];
     el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>วัดพลังพายุหมุนเขตร้อน (ตารางที่ 3.4)</h3><div class="sbar" style="position:relative;height:28px;border-radius:14px;background:linear-gradient(90deg,#86efac 0%,#86efac 19%,#fde047 19%,#fde047 37%,#fb923c 37%,#dc2626 100%)"><div class="smk" style="position:absolute;top:-6px;width:4px;height:40px;background:#0f172a;border-radius:2px"></div></div><div class="small" style="position:relative;height:16px"><span style="position:absolute;left:0">0</span><span style="position:absolute;left:19%;transform:translateX(-50%)">62</span><span style="position:absolute;left:37%;transform:translateX(-50%)">118</span><span style="position:absolute;right:0">320 กม./ชม.</span></div>' +
