@@ -341,6 +341,30 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  water: function (el) {
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>โรงบำบัดน้ำเสียและอุณหภูมิน้ำ</h3>' +
+      '<label>🏭 บีโอดีน้ำเสียดิบ <b class="b0"></b> มก./ล.<input type="range" class="r1" min="50" max="400" step="10" value="200"></label>' +
+      '<div class="small" style="display:grid;gap:4px;margin:6px 0">' +
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="s1" style="width:auto;flex-shrink:0"> ① ขั้นต้น: ตกตะกอน + จับก้อน (BOD −35%)</label>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="s2" style="width:auto;flex-shrink:0"> ② ขั้นที่ 2: เติมอากาศ + แบคทีเรีย activated sludge (BOD −90%)</label>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="s3" style="width:auto;flex-shrink:0"> ③ ขั้นสูง: สารเคมีกำจัด N, P + เติมคลอรีน</label></div>' +
+      '<label>🌡️ อุณหภูมิแหล่งน้ำที่รับน้ำทิ้ง <b class="bt"></b> °C<input type="range" class="r2" min="0" max="35" value="28"></label><div class="o"></div>';
+    var f = function () {
+      var b = +$('.r1', el).value, t = +$('.r2', el).value, s1 = $('.s1', el).checked, s2 = $('.s2', el).checked, s3 = $('.s3', el).checked, nu = 100;
+      $('.b0', el).textContent = b; $('.bt', el).textContent = t;
+      if (s1) { b *= 0.65; nu *= 0.85; } if (s2) { b *= 0.1; nu *= 0.6; } if (s3) { b *= 0.5; nu *= 0.1; }
+      var dO = 14.62 - 0.3898 * t + 0.006969 * t * t - 0.00005896 * t * t * t;
+      var cl = b <= 2 ? ['💧 น้ำสะอาด', '#16a34a'] : b > 100 ? ['☠️ น้ำเสีย', '#dc2626'] : ['⚠️ ยังสกปรก', '#d97706'];
+      var eu = nu > 50 ? 'สูง — ไนเทรต/ฟอสเฟตเหลือมาก สาหร่ายบลูม เสี่ยงยูโทรฟิเคชัน' : nu > 15 ? 'ปานกลาง' : 'ต่ำ';
+      var w = Math.min(100, b / 4);
+      $('.o', el).innerHTML = '<div class="w" style="border-left:6px solid ' + cl[1] + '"><b class="mitr" style="font-size:18px">' + cl[0] + '</b> BOD ที่ปล่อยออก ≈ <b>' + (b < 10 ? b.toFixed(1) : Math.round(b)) + '</b> มก./ล.' +
+        '<div style="height:10px;background:#e5e7eb;border-radius:6px;margin:6px 0"><div style="height:10px;width:' + w + '%;background:' + cl[1] + ';border-radius:6px"></div></div>' +
+        '<div>🌿 ธาตุอาหาร N, P เหลือ ~' + Math.round(nu) + '% → ความเสี่ยงยูโทรฟิเคชัน: <b>' + eu + '</b></div>' +
+        '<div>🫧 ออกซิเจนละลายอิ่มตัวที่ ' + t + '°C ≈ <b>' + dO.toFixed(1) + '</b> มก./ล. (0°C ≈ 14.6)' + (t >= 30 ? ' — น้ำร้อนจากโรงไฟฟ้ายิ่งทำให้ DO ลด (2568 ข้อ 45)' : '') + '</div></div>' +
+        '<div class="small muted">เกณฑ์ตำรา น.203–205: น้ำสะอาด BOD ≤ 2 มก./ล. • เกิน 100 มก./ล. ถือเป็นน้ำเสีย • น้ำ 33°C มีออกซิเจนราวครึ่งหนึ่งของน้ำ 0°C • ค่าประสิทธิภาพแต่ละขั้นเป็นค่าประมาณเพื่อการเรียนรู้</div>';
+    };
+    $$('input', el).forEach(function (i) { i.oninput = f; i.onchange = f; }); f();
+  },
   biome: function (el) {
     var B = {
       ice: ['🧊 ขั้วโลกและน้ำแข็งภูเขาสูง', 'น้ำแข็งปกคลุมตลอดปี พืชไม้พุ่มเล็กเช่น moss campion • ขั้วโลก ยอดเขาเอเวอเรสต์', '#e2e8f0'],
