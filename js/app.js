@@ -340,6 +340,30 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  yield: function (el) {
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>บ่อปลาชุมชน: ใช้แค่ “ดอกเบี้ย” หรือกิน “เงินต้น”?</h3>' +
+      '<svg viewBox="0 0 300 130" style="width:100%;background:#f0f9ff;border-radius:12px"><line x1="30" y1="110" x2="295" y2="110" stroke="#94a3b8"/><line x1="30" y1="10" x2="30" y2="110" stroke="#94a3b8"/><text x="2" y="14" font-size="8" fill="#64748b">100</text><text x="8" y="112" font-size="8" fill="#64748b">0</text><text x="250" y="124" font-size="8" fill="#64748b">30 ปี</text><polyline id="yl" fill="none" stroke="#0e5a6b" stroke-width="2.5"/><polyline id="yh" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="4 3"/></svg>' +
+      '<div class="small muted">เส้นทึบ = ปริมาณปลาในบ่อ (ตัน) • เส้นประ = ปริมาณที่จับได้จริงต่อปี</div>' +
+      '<label>🎣 จับปลาต่อปี <b id="yq"></b> ตัน<input type="range" id="q" min="0" max="25" step="1" value="8"></label>' +
+      '<div class="wtabs" id="ym"><button class="btn-ghost btn-sm" data-v="rule">📜 มีกติกาชุมชน (common property)</button><button class="btn-ghost btn-sm" data-v="open">🚣 ใครก็จับได้ เรือเพิ่มปีละ 10% (open access)</button></div><div class="o"></div>';
+    var mode = 'rule', rq = $('#q', el);
+    var f = function () {
+      var q = Number(rq.value), K = 100, r = 0.5, N = 60, pts = [], hp = [], dead = -1, tot = 0;
+      $('#yq', el).textContent = q;
+      $$('#ym button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.v === mode); });
+      for (var t = 0; t <= 30; t++) {
+        pts.push((30 + t * 8.8).toFixed(1) + ',' + (110 - N).toFixed(1));
+        var g = r * N * (1 - N / K), want = mode === 'open' ? q * Math.pow(1.1, t) : q, h = Math.min(want, N + g);
+        hp.push((30 + t * 8.8).toFixed(1) + ',' + (110 - Math.min(h, 100)).toFixed(1));
+        tot += h; N = Math.max(0, N + g - h); if (N < 1 && dead < 0) { dead = t + 1; N = 0; }
+      }
+      $('#yl', el).setAttribute('points', pts.join(' ')); $('#yh', el).setAttribute('points', hp.join(' '));
+      var st = dead > 0 ? ['💀 ปลาหมดบ่อในปีที่ ' + dead, 'var(--bad)'] : N < 30 ? ['⚠️ ทรัพยากรเสื่อมโทรม เหลือ ' + Math.round(N) + ' ตัน', 'var(--earth)'] : ['✅ ยั่งยืน เหลือ ' + Math.round(N) + ' ตัน', 'var(--ok)'];
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ผลหลัง 30 ปี', st[0], st[1]) + stat('จับได้รวม 30 ปี', Math.round(tot) + ' ตัน', 'var(--brand)') + stat('จับได้สูงสุดแบบยั่งยืน (ประมาณ)', '12 ตัน/ปี', '#7c3aed') + '</div>' +
+        '<div>' + (mode === 'open' ? '🚣 เมื่อไม่มีเจ้าของชัดเจน ทุกคนเร่งจับก่อนคนอื่น การจับจึงเพิ่มขึ้นเรื่อย ๆ จนเกิน “ดอกเบี้ย” ที่บ่อผลิตได้ — <b>โศกนาฏกรรมของส่วนรวม</b>' : '📜 ปลาเป็นทรัพยากรทดแทนได้ ถ้าจับไม่เกินส่วนที่เพิ่มพูนในแต่ละปี บ่อจะอยู่ได้ยาว — ตรงกับหลัก “ใช้เฉพาะส่วนที่เพิ่มพูน” (ตำรา น.66)') + '</div><div class="small muted">แบบจำลองการเติบโตแบบโลจิสติก (สูงสุด 100 ตัน อัตราเติบโต 50%/ปี) เพื่อการเรียนรู้</div>';
+    };
+    rq.oninput = f; $$('#ym button', el).forEach(function (b) { b.onclick = function () { mode = b.dataset.v; f(); }; }); f();
+  },
   ocean: function (el) {
     var P = [[0, 0], [15, 0.2], [25, 3], [33, 4.5], [55, 5], [57, 10.5], [60, 5], [75, 5], [82, 2.5], [90, 5], [100, 5]];
     var Z = [[0, 15, 'ไหล่ทวีป (continental shelf)', 'ลึก 0–150/200 ม.', 'ลาด ~0.5° กว้าง ~80 กม.', 'ตะกอนบก (terrigenous) จบที่จุดหักไหล่ทวีป (shelf break)'],
