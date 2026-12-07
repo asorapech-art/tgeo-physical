@@ -340,6 +340,44 @@ function zoom(src) {
 /* ---------------- sims ---------------- */
 function stat(l, v, c) { return '<div class="sst"><small>' + l + '</small><b style="color:' + (c || 'var(--brand)') + '">' + v + '</b></div>'; }
 var SIMS = {
+  texture: function (el) {
+    var cls = function (sa, si, cl) {
+      if (si + 1.5 * cl < 15) return ['ดินทราย', 'sand'];
+      if (si + 2 * cl < 30) return ['ดินทรายปนร่วน', 'loamy sand'];
+      if ((cl >= 7 && cl < 20 && sa > 52) || (cl < 7 && si < 50)) return ['ดินร่วนปนทราย', 'sandy loam'];
+      if (cl >= 7 && cl < 27 && si >= 28 && si < 50 && sa <= 52) return ['ดินร่วน', 'loam'];
+      if (si >= 80 && cl < 12) return ['ดินทรายแป้ง', 'silt'];
+      if ((si >= 50 && cl >= 12 && cl < 27) || (si >= 50 && si < 80 && cl < 12)) return ['ดินร่วนปนทรายแป้ง', 'silt loam'];
+      if (cl >= 20 && cl < 35 && si < 28 && sa > 45) return ['ดินร่วนเหนียวปนทราย', 'sandy clay loam'];
+      if (cl >= 27 && cl < 40 && sa > 20 && sa <= 45) return ['ดินร่วนเหนียว', 'clay loam'];
+      if (cl >= 27 && cl < 40 && sa <= 20) return ['ดินร่วนเหนียวปนทรายแป้ง', 'silty clay loam'];
+      if (cl >= 35 && sa > 45) return ['ดินเหนียวปนทราย', 'sandy clay'];
+      if (cl >= 40 && si >= 40) return ['ดินเหนียวปนทรายแป้ง', 'silty clay'];
+      return ['ดินเหนียว', 'clay'];
+    };
+    var X = function (sa, cl) { var si = 100 - sa - cl; return 20 + 2.6 * (si + cl / 2); }, Y = function (cl) { return 245 - 2.25 * cl; };
+    var g = '';
+    for (var k = 10; k < 100; k += 10) {
+      g += '<line x1="' + X(100 - k, k) + '" y1="' + Y(k) + '" x2="' + X(0, k) + '" y2="' + Y(k) + '" stroke="#cbd5e1" stroke-width="0.6"/>';
+      g += '<line x1="' + X(k, 0) + '" y1="' + Y(0) + '" x2="' + X(k, 100 - k) + '" y2="' + Y(100 - k) + '" stroke="#cbd5e1" stroke-width="0.6"/>';
+      g += '<line x1="' + X(100 - k, 0) + '" y1="' + Y(0) + '" x2="' + X(0, 100 - k) + '" y2="' + Y(100 - k) + '" stroke="#cbd5e1" stroke-width="0.6"/>';
+    }
+    el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>สามเหลี่ยมเนื้อดิน (ภาพที่ 2.6)</h3>' +
+      '<svg viewBox="0 0 300 270" style="width:100%;max-width:420px;display:block;margin:auto"><polygon points="' + X(100, 0) + ',' + Y(0) + ' ' + X(0, 0) + ',' + Y(0) + ' ' + X(0, 100) + ',' + Y(100) + '" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>' + g +
+      '<text x="' + X(0, 100) + '" y="15" font-size="11" text-anchor="middle" fill="#92400e">ดินเหนียว 100%</text><text x="12" y="262" font-size="11" fill="#92400e">ทราย 100%</text><text x="288" y="262" font-size="11" text-anchor="end" fill="#92400e">ทรายแป้ง 100%</text>' +
+      '<circle id="tp" r="6" fill="#c2410c" stroke="#fff" stroke-width="2"/></svg>' +
+      '<label>🟡 ทราย (sand) <b id="tsa"></b>%<input type="range" id="sa" min="0" max="100" value="40"></label>' +
+      '<label>🟤 ดินเหนียว (clay) <b id="tcl"></b>%<input type="range" id="cl" min="0" max="100" value="20"></label><div class="o"></div>';
+    var rs = $('#sa', el), rc = $('#cl', el), f = function (src) {
+      var sa = Number(rs.value), cl = Number(rc.value);
+      if (sa + cl > 100) { if (src === 'sa') { cl = 100 - sa; rc.value = cl; } else { sa = 100 - cl; rs.value = sa; } }
+      var si = 100 - sa - cl, c = cls(sa, si, cl), p = $('#tp', el);
+      $('#tsa', el).textContent = sa; $('#tcl', el).textContent = cl; p.setAttribute('cx', X(sa, cl)); p.setAttribute('cy', Y(cl));
+      var note = cl >= 40 ? 'ดินเหนียวมาก อุ้มน้ำดีแต่ระบายน้ำและอากาศไม่ดี ไถพรวนยาก' : sa >= 70 ? 'ทรายมาก ระบายน้ำดีเกินไป อุ้มน้ำ–ธาตุอาหารน้อย' : (c[1] === 'loam' ? 'ดินร่วน สัดส่วนสมดุล เหมาะแก่การเพาะปลูกที่สุด' : 'สมบัติอยู่ระหว่างกลาง ขึ้นกับสัดส่วนดินเหนียว');
+      $('.o', el).innerHTML = '<div class="ssts">' + stat('ทราย : ทรายแป้ง : ดินเหนียว', sa + ' : ' + si + ' : ' + cl, 'var(--brand)') + stat('เนื้อดิน', c[0] + ' (' + c[1] + ')', 'var(--earth)') + '</div><div>' + note + '</div><div class="small muted">การจำแนกตามระบบ USDA 12 ชนิด • ทรายแป้งคำนวณจาก 100 − ทราย − ดินเหนียว</div>';
+    };
+    rs.oninput = function () { f('sa'); }; rc.oninput = function () { f('cl'); }; f('sa');
+  },
   yield: function (el) {
     el.innerHTML = '<span class="wtag">🧪 จำลอง</span><h3>บ่อปลาชุมชน: ใช้แค่ “ดอกเบี้ย” หรือกิน “เงินต้น”?</h3>' +
       '<svg viewBox="0 0 300 130" style="width:100%;background:#f0f9ff;border-radius:12px"><line x1="30" y1="110" x2="295" y2="110" stroke="#94a3b8"/><line x1="30" y1="10" x2="30" y2="110" stroke="#94a3b8"/><text x="2" y="14" font-size="8" fill="#64748b">100</text><text x="8" y="112" font-size="8" fill="#64748b">0</text><text x="250" y="124" font-size="8" fill="#64748b">30 ปี</text><polyline id="yl" fill="none" stroke="#0e5a6b" stroke-width="2.5"/><polyline id="yh" fill="none" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="4 3"/></svg>' +
