@@ -1313,8 +1313,9 @@ function adminStudents(room) {
     var opts = [['', 'ทุกคน'], ['นางรอง', 'นักเรียน' + CFG.schoolName + ' ทั้งหมด'], ['ภายนอก', 'นักเรียนโรงเรียนอื่น']].concat(CFG.grades.map(function (g) { return [g, g + ' ทุกห้อง']; })).concat(CFG.classes.map(function (r) { return [r, r]; }));
     var rooms = '<select id="ar" style="width:auto">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '" ' + (o[0] === room ? 'selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
     render(adminTabs('s') + '<div class="card"><div class="row"><b class="grow">ผู้เรียน ' + list.length + ' คน</b>' + rooms + '<button class="btn-ghost btn-sm" id="csv">📋 คัดลอกเป็นตาราง</button></div><div class="tablewrap"><table><tr><th>ห้อง</th><th>เลขที่</th><th>ชื่อ</th>' + units.map(function (c) { return '<th>' + esc(c) + '<br><small>ก่อน/หลัง</small></th>'; }).join('') + '<th>แต้ม</th><th>เข้าใช้ล่าสุด</th><th></th></tr>' +
-      list.map(function (s) { return '<tr><td>' + esc(s.room) + '</td><td>' + (s.no || '-') + '</td><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + (s.type === 'ภายนอก' ? ' • ' + esc(s.school) + ' จ.' + esc(s.province) + ' ' + esc(s.grade) : '') + '</small></td>' + units.map(function (c) { var x = s.units[c]; return '<td style="background:' + (x && x.pass ? '#dcfce7' : x ? '#fef9c3' : '#fff') + '">' + (x ? esc(x.pre === '' ? '-' : x.pre) + ' / ' + esc(x.post === '' ? '-' : x.post) + (x.pass ? ' 🏅' : '') : '-') + '</td>'; }).join('') + '<td>' + (s.prog ? s.prog.pts : 0) + '</td><td>' + esc(s.last) + '</td><td><button class="btn-ghost btn-sm" data-rs="' + esc(s.id) + '">รีเซ็ตรหัส</button></td></tr>'; }).join('') + '</table></div></div>');
+      list.map(function (s) { return '<tr><td>' + esc(s.room) + '</td><td>' + (s.no || '-') + '</td><td>' + esc(s.name) + ' <button class="btn-ghost btn-sm" style="padding:0 6px" title="แก้ไขข้อมูล" data-ed="' + esc(s.id) + '">✏️</button><br><small class="muted">' + esc(s.id) + (s.type === 'ภายนอก' ? ' • ' + esc(s.school) + ' จ.' + esc(s.province) + ' ' + esc(s.grade) : '') + '</small></td>' + units.map(function (c) { var x = s.units[c]; return '<td style="background:' + (x && x.pass ? '#dcfce7' : x ? '#fef9c3' : '#fff') + '">' + (x ? esc(x.pre === '' ? '-' : x.pre) + ' / ' + esc(x.post === '' ? '-' : x.post) + (x.pass ? ' 🏅' : '') : '-') + '</td>'; }).join('') + '<td>' + (s.prog ? s.prog.pts : 0) + '</td><td>' + esc(s.last) + '</td><td><button class="btn-ghost btn-sm" data-ed="' + esc(s.id) + '">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" data-rs="' + esc(s.id) + '">รีเซ็ตรหัส</button></td></tr>'; }).join('') + '</table></div></div>');
     bindTabs(); $('#ar').onchange = function () { adminStudents(this.value); };
+    $$('[data-ed]').forEach(function (b) { b.onclick = function () { adminEditStudent(b.dataset.ed, room); }; });
     $$('[data-rs]').forEach(function (b) { b.onclick = function () { if (b.dataset.sure) { call('adminReset', { token: ADM.token, studentId: b.dataset.rs }).then(function (m) { toast(m); }); } else { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; } }; });
     $('#csv').onclick = function () { var t = ['ห้อง\tเลขที่\tเลขประจำตัว/อีเมล\tชื่อ\tประเภท\tโรงเรียน\tจังหวัด\t' + units.map(function (c) { return c + ' ก่อน\t' + c + ' หลัง'; }).join('\t') + '\tแต้ม'].concat(list.map(function (s) { return [s.room, s.no, s.id, s.name, s.type, s.school, s.province].concat([].concat.apply([], units.map(function (c) { var x = s.units[c] || {}; return [x.pre === undefined ? '' : x.pre, x.post === undefined ? '' : x.post]; })), [s.prog ? s.prog.pts : 0]).join('\t'); })).join('\n');
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้ ใช้ข้อมูลในแท็บ ผลรายหน่วย แทน'); }); };
@@ -1363,6 +1364,33 @@ function adminWatch(room) {
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }, function () { toast('คัดลอกไม่ได้'); });
     };
   });
+}
+/* ---------- หน้าครู: แก้ไขข้อมูลนักเรียน ---------- */
+function adminEditStudent(id, backRoom) {
+  call('adminGetStudent', { token: ADM.token, studentId: id }).then(function (s) {
+    var ext = s.type === 'ภายนอก', m = /^(.*)\/(\d+)$/.exec(s.room || '') || [], g = s.grade || m[1] || '', rn = m[2] || '';
+    var opt = function (arr, cur) { return arr.map(function (x) { var v = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '" ' + (String(v) === String(cur) ? 'selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
+    var pres = ['นาย', 'นางสาว', 'เด็กชาย', 'เด็กหญิง', 'นาง']; if (pres.indexOf(s.prefix) < 0) pres.push(s.prefix);
+    var roomsN = []; for (var i = 1; i <= s.maxRoom; i++) roomsN.push([i, i]);
+    var gl = s.grades.slice(); if (ext) gl.push('อื่น ๆ');
+    render(adminTabs('s') + '<div class="card" style="max-width:560px;margin:0 auto"><h2>✏️ แก้ไขข้อมูลนักเรียน</h2><p class="muted small">เลขประจำตัว/อีเมล <b>' + esc(s.id) + '</b> (ใช้เข้าสู่ระบบ แก้ไม่ได้) • ' + esc(s.type) + '</p>' +
+      '<div class="row" style="gap:8px;align-items:flex-end"><div style="width:130px"><label>คำนำหน้า</label><select id="eP">' + opt(pres, s.prefix) + '</select></div><div class="grow"><label>ชื่อ</label><input id="eF" value="' + esc(s.first) + '"></div></div>' +
+      '<label>นามสกุล</label><input id="eL" value="' + esc(s.last) + '">' +
+      '<div class="row" style="gap:8px;margin-top:4px"><div class="grow"><label>ระดับชั้น</label><select id="eG">' + opt(gl, g) + '</select></div>' +
+      (ext ? '</div><label>โรงเรียน</label><input id="eS" value="' + esc(s.school) + '"><label>จังหวัด</label><select id="ePv"><option value="">— เลือกจังหวัด —</option>' + opt(PROVINCES, s.province) + '</select>'
+        : '<div class="grow"><label>ห้อง</label><select id="eR">' + opt(roomsN, rn) + '</select></div><div class="grow"><label>เลขที่</label><input id="eN" type="number" min="1" max="70" value="' + esc(s.no) + '"></div></div>') +
+      '<div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="eSave">💾 บันทึก</button><button class="btn-ghost" id="eCancel">ยกเลิก</button></div><p id="eErr" class="fb bad hide" style="margin-top:8px"></p>' +
+      '<p class="small muted" style="margin-top:10px">ระบบปรับชื่อ/ห้องในชีตความก้าวหน้า ผลรายหน่วย และเกียรติบัตรให้ด้วย • ประวัติการทำแบบทดสอบเดิมคงไว้ • นักเรียนจะเห็นชื่อใหม่เมื่อเข้าสู่ระบบครั้งถัดไป</p></div>');
+    bindTabs();
+    $('#eCancel').onclick = function () { adminStudents(backRoom); };
+    $('#eSave').onclick = function () {
+      var pl = { token: ADM.token, studentId: s.id, prefix: $('#eP').value, firstName: $('#eF').value.trim(), lastName: $('#eL').value.trim(), grade: $('#eG').value };
+      if (ext) { pl.school = $('#eS').value.trim(); pl.province = $('#ePv').value; } else { pl.roomNo = $('#eR').value; pl.number = $('#eN').value; }
+      call('adminUpdateStudent', pl).then(function (r) { toast('✅ ' + r.message, 4000); adminStudents(backRoom); }, function (e) {
+        if (/ไม่รู้จักคำสั่ง/.test(String(e))) { $('#eErr').textContent = 'ยังไม่ได้ติดตั้งไฟล์ AdminEdit.gs ใน Apps Script (ดูวิธีในคู่มือ) แล้ว Deploy ใหม่'; $('#eErr').classList.remove('hide'); }
+      });
+    };
+  }, function (e) { if (/ไม่รู้จักคำสั่ง/.test(String(e))) toast('ต้องติดตั้งไฟล์ AdminEdit.gs ใน Apps Script แล้ว Deploy ใหม่ก่อน', 6000); });
 }
 var AD = { room: '' };
 function adminDash(room) {
