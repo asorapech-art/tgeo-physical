@@ -16,16 +16,53 @@ function cheer() { var d = document.createElement('div'); d.className = 'cheer';
 function fileOf(code) { return 'content/' + String(code).replace('.', '-') + '.json'; }
 
 /* ---------------- API ---------------- */
+/* ---------- ออฟไลน์: จำข้อมูลล่าสุด + คิวส่งข้อมูลเมื่อกลับมาออนไลน์ ---------- */
+var OQ_ACT = { step: 1, quiz: 1, game: 1, mockSave: 1, bankSave: 1 };
+function oqKey() { return 'tgeo_q_' + (ME ? ME.id : 'x'); }
+function oqGet() { try { return JSON.parse(load(oqKey()) || '[]'); } catch (e) { return []; } }
+function oqPut(q) { store(oqKey(), q.length ? JSON.stringify(q) : null); netBadge(); }
+function offlineResult(action, p) {
+  if (action === 'quiz') {
+    var pct = Math.round(p.score * 100 / Math.max(1, p.full)), u = up(p.unit); u.steps = u.steps || {};
+    var rec = u.steps[p.step] || { best: 0, n: 0 }; rec.n = (rec.n || 0) + 1; rec.best = Math.max(rec.best || 0, pct); u.steps[p.step] = rec; PROG.units = PROG.units || {}; PROG.units[p.unit] = u;
+    return { percent: pct, score: p.score, full: p.full, passed: pct >= CFG.passPercent, best: rec.best, attempts: rec.n, progress: PROG, offline: true };
+  }
+  return { progress: PROG, offline: true };
+}
+function oqFlush() {
+  if (window.TGEO_DEMO || !navigator.onLine || oqFlush.busy) return;
+  var q = oqGet(); if (!q.length) return; oqFlush.busy = true;
+  var it = q[0]; if (TOKEN) it.p.token = TOKEN;
+  window.TGEO_API(it.a, it.p).then(function () { q.shift(); oqPut(q); oqFlush.busy = false; if (q.length) oqFlush(); else toast('☁️ ส่งข้อมูลที่บันทึกตอนออฟไลน์ครบแล้ว'); },
+    function () { oqFlush.busy = false; });
+}
+function netBadge() {
+  var n = oqGet().length, d = $('#net');
+  if (!d) { d = document.createElement('div'); d.id = 'net'; document.body.appendChild(d); }
+  var off = !navigator.onLine;
+  d.className = off || n ? 'show' : '';
+  d.textContent = off ? '📴 ออฟไลน์ — เรียนต่อได้ ระบบจะส่งข้อมูลเมื่อกลับมาออนไลน์' + (n ? ' (รอส่ง ' + n + ')' : '') : n ? '⏳ กำลังส่งข้อมูลที่ค้าง ' + n + ' รายการ' : '';
+}
+function saveSnap() { if (ME && TOKEN) store('tgeo_snap', JSON.stringify({ token: TOKEN, student: ME, progress: PROG })); }
+
 function call(action, payload, quiet) {
   payload = payload || {};
   if (TOKEN && !payload.token) payload.token = TOKEN;
   if (!quiet) loading(true);
   return window.TGEO_API(action, payload).then(function (r) {
     loading(false);
-    if (r.ok) return r.data;
+    if (r.ok) { if (action === 'config') store('tgeo_cfg', JSON.stringify(r.data)); if (!OQ_ACT[action]) setTimeout(oqFlush, 300); return r.data; }
     if (r.error === 'SESSION_EXPIRED') { sessionExpired(); throw r.error; }
     if (!(quiet && /ไม่รู้จักคำสั่ง/.test(r.error))) toast('⚠️ ' + r.error, 4500); throw r.error;
-  }, function (e) { loading(false); if (!quiet) toast('⚠️ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', 4500); throw e; });
+  }, function (e) {
+    loading(false);
+    if (!window.TGEO_DEMO) {
+      if (OQ_ACT[action] && ME) { var q = oqGet(); q.push({ a: action, p: payload, t: Date.now() }); oqPut(q); if (!quiet) toast('📴 บันทึกไว้ในเครื่องแล้ว จะส่งเมื่อกลับมาออนไลน์', 3500); return offlineResult(action, payload); }
+      if (action === 'config' && load('tgeo_cfg')) return JSON.parse(load('tgeo_cfg'));
+      if (action === 'resume' && load('tgeo_snap')) return JSON.parse(load('tgeo_snap'));
+    }
+    if (!quiet) toast('⚠️ เชื่อมต่อไม่สำเร็จ ' + (navigator.onLine ? 'ลองใหม่อีกครั้ง' : '(ออฟไลน์) ส่วนนี้ต้องใช้อินเทอร์เน็ต'), 4500); throw e;
+  });
 }
 function sessionExpired() { TOKEN = null; ME = null; store('tgeo_token', null); toast('หมดเวลาใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง', 4000); showLogin(); }
 
@@ -43,12 +80,12 @@ function boot() {
   }).catch(function () { render('<div class="card"><h2>เชื่อมต่อระบบไม่ได้</h2><p class="muted">ตรวจสอบลิงก์ API ใน js/config.js หรือการ Deploy ของ Apps Script</p></div>'); });
 }
 function afterAuth(r) {
-  TOKEN = r.token; ME = r.student; PROG = r.progress || {}; store('tgeo_token', TOKEN);
+  TOKEN = r.token; ME = r.student; PROG = r.progress || {}; store('tgeo_token', TOKEN); saveSnap(); netBadge(); setTimeout(oqFlush, 800);
   $('#who').innerHTML = esc(ME.prefix + ME.first) + '<br><small>' + esc(ME.type === 'ภายนอก' ? ME.school : ME.room) + '</small> <button class="btn-ghost btn-sm" id="bOut">ออก</button>';
   $('#bOut').onclick = logout;
   goHome();
 }
-function logout() { call('logout', {}, true).finally(function () { TOKEN = null; ME = null; store('tgeo_token', null); $('#who').innerHTML = ''; showLogin(); }); }
+function logout() { call('logout', {}, true).finally(function () { TOKEN = null; ME = null; store('tgeo_token', null); store('tgeo_snap', null); $('#who').innerHTML = ''; showLogin(); }); }
 
 /* ---------------- login ---------------- */
 var STRATA = '<svg class="strata" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C80 20 160 55 240 35 S360 25 400 38 V120 H0Z" fill="#b45309"/><path d="M0 62 C90 48 170 78 260 60 S360 52 400 64 V120 H0Z" fill="#ea8a3a"/><path d="M0 84 C100 74 190 96 280 84 S370 78 400 86 V120 H0Z" fill="#f2c27b"/><path d="M0 102 C120 96 220 110 300 102 S380 98 400 104 V120 H0Z" fill="#7c2d12"/></svg>';
@@ -142,7 +179,7 @@ function game() {
 function goHome() {
   liveStop();
   if (!ME) return showLogin();
-  bankSync();
+  saveSnap(); bankSync();
   var g = game(), list = openUnits(), done = list.filter(function (o) { return unitDone(o.code); }).length;
   var allSteps = 0, doneSteps = 0;
   Object.keys(UNITS).forEach(function (c) { unitView(UNITS[c]).forEach(function (s) { allSteps++; if (s.state === 'done') doneSteps++; }); });
@@ -160,17 +197,17 @@ function goHome() {
   }).join('');
   render('<div class="card"><div class="row" style="gap:18px"><div class="ring" style="--p:' + pct + '"><b>' + pct + '%</b></div><div class="grow"><h2>สวัสดี ' + esc(ME.first) + ' 👋</h2><div class="muted">ผ่านแล้ว ' + done + ' / ' + list.length + ' หน่วยที่เปิด</div>' +
     (next ? '<button class="btn" style="margin-top:8px" data-unit="' + esc(next.code) + '">▶ เรียนต่อ หน่วย ' + esc(next.code) + '</button>' : '') + '</div></div></div>' +
-    '<div class="feats">' +
+    dailyCard() + '<div class="feats">' +
       '<button class="feat f1" id="bMk"><span class="fi">📝</span><b>สอบเสมือนจริง</b><small>ข้อสอบ TGeo จริง จับเวลา</small></button>' +
       '<button class="feat f2" id="bLv"><span class="fi">🎮</span><b>ติวสด</b><small>ใส่ PIN แข่งกับเพื่อนในห้อง</small></button>' +
       '<button class="feat f3" id="bBk"><span class="fi">🔁</span><b>คลังข้อที่ผิด</b><small>' + (function () { var b = bankStats(); return b.due ? '<span class="due">' + b.due + ' ข้อถึงรอบทบทวน</span>' : b.total ? b.total + ' ข้อในคลัง' : 'ทบทวนข้อที่เคยพลาด'; })() + '</small></button></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:64px;height:64px"><b style="width:50px;height:50px;font-size:15px">Lv.' + g.level + '</b></div><div class="grow"><div class="row" style="gap:6px 10px"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b><span class="pill">🔥 ' + g.streak + ' วันต่อเนื่อง</span></div><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
       '<details class="bdg"><summary><span class="grow">🏅 ป้ายรางวัล <b>' + g.badges.length + '/' + BADGES.length + '</b> <span class="got1">' + BADGES.filter(function (b) { return g.got[b[0]]; }).map(function (b) { return b[1]; }).join('') + '</span></span><span class="chev" aria-hidden="true">▾</span></summary>' +
       '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '"><span>' + b[1] + '</span><b>' + esc(b[2]) + '</b><small>' + esc(b[3]) + '</small></div>'; }).join('') + '</div></details>' +
-      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button></div></div>' +
+      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw;
+  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind();
 }
 
 /* ---------------- unit map ---------------- */
@@ -980,12 +1017,12 @@ function mockEnd(timeout) {
 }
 
 /* ---------------- คลังข้อที่ทำผิด (ทบทวนเป็นช่วง) ---------------- */
-var DAY = 86400000, GAP = [0, DAY, 3 * DAY];
+var DAY = 86400000, GAP = [0, DAY, 3 * DAY, 7 * DAY], MASTER = 3, DAILY_GOAL = 10;
 function bankKey() { return 'tgeo_bank_' + (ME ? ME.id : 'x'); }
 function bankGet() { try { var b = JSON.parse(load(bankKey()) || 'null'); return b && b.items ? b : { items: {}, mastered: 0, log: [] }; } catch (e) { return { items: {}, mastered: 0, log: [] }; } }
 function bankPut(b) { var ks = Object.keys(b.items); if (ks.length > 400) ks.sort(function (x, y) { return b.items[x].add - b.items[y].add; }).slice(0, ks.length - 400).forEach(function (k) { delete b.items[k]; }); store(bankKey(), JSON.stringify(b)); store(bankKey() + '_dirty', '1'); }
 function bankId(q) { if (q.src) return q.src; var h = 0, t = q.q + '|' + q.c.slice().sort().join('|'); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); }
-/** บันทึกผลการตอบ: ผิด → เข้าคลัง (ถึงกำหนดทันที) • ถูก (ถ้าอยู่ในคลัง) → นับต่อเนื่อง ครบ 2 ครั้งติดออกจากคลัง */
+/** บันทึกผลการตอบ: ผิด → เข้าคลัง (ถึงกำหนดทันที) • ถูก (ถ้าอยู่ในคลัง) → นับต่อเนื่อง ครบ 3 ครั้งติด (เว้น 1 → 3 → 7 วัน) ออกจากคลัง */
 function bankMark(q, ok) {
   if (!ME || !q || !q.c || q.c.length < 2) return;
   var b = bankGet(), id = bankId(q), it = b.items[id], now = Date.now();
@@ -994,7 +1031,7 @@ function bankMark(q, ok) {
     it.st = 0; it.due = now; it.miss = (it.miss || 0) + 1; it.last = now;
   } else if (it) {
     it.st = (it.st || 0) + 1; it.last = now;
-    if (it.st >= 2) { delete b.items[id]; b.mastered = (b.mastered || 0) + 1; } else it.due = now + GAP[it.st];
+    if (it.st >= MASTER) { delete b.items[id]; b.mastered = (b.mastered || 0) + 1; } else it.due = now + GAP[it.st];
   } else return;
   bankPut(b);
 }
@@ -1004,28 +1041,48 @@ function bankSync() {
   Object.keys(b.items).forEach(function (k) { var it = b.items[k]; by[it.u || '-'] = (by[it.u || '-'] || 0) + 1; if (it.src) miss[it.src.replace('TGeo ', '')] = it.miss || 1; });
   call('bankSave', { token: TOKEN, total: st.total, due: st.due, mastered: st.mastered, byUnit: by, miss: miss }, true).then(function () { store(bankKey() + '_dirty', null); }, function () {});
 }
+/* ---------- ทบทวนประจำวัน (เว้นระยะ 1-3-7 วัน) ---------- */
+function dayKey(t) { var d = new Date(t || Date.now()); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dailyGet() { var b = bankGet(); b.days = b.days || {}; return b; }
+function dailyTick() { var b = dailyGet(), k = dayKey(); b.days[k] = (b.days[k] || 0) + 1; var ks = Object.keys(b.days); if (ks.length > 60) ks.slice(0, ks.length - 60).forEach(function (x) { delete b.days[x]; }); bankPut(b); }
+function dailyInfo() {
+  var b = dailyGet(), now = Date.now(), ks = Object.keys(b.items), due = ks.filter(function (k) { return b.items[k].due <= now; });
+  due.sort(function (x, y) { return b.items[x].due - b.items[y].due; });
+  var today = b.days[dayKey()] || 0, goal = Math.min(DAILY_GOAL, today + due.length) || DAILY_GOAL, streak = 0;
+  for (var i = today > 0 ? 0 : 1; i < 60; i++) { var n = b.days[dayKey(now - i * DAY)] || 0; if (n > 0) streak++; else break; }
+  return { due: due, today: today, goal: goal, streak: streak, total: ks.length, done: today > 0 && due.length === 0 || today >= DAILY_GOAL };
+}
+function dailyCard() {
+  var d = dailyInfo(); if (!d.total && !d.today) return '';
+  var pct = Math.min(100, Math.round(d.today * 100 / Math.max(1, d.goal)));
+  return '<div class="card daily"><div class="row" style="justify-content:space-between;gap:8px"><b class="mitr">🧠 ทบทวนวันนี้</b><span class="pill">🔥 ทบทวนต่อเนื่อง ' + d.streak + ' วัน</span></div>' +
+    '<div class="bar" style="margin:8px 0"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="row" style="justify-content:space-between;gap:8px"><span class="small muted">' + (d.done ? '✅ ครบเป้าวันนี้แล้ว (' + d.today + ' ข้อ) — พรุ่งนี้มาต่อนะ' : 'ทำแล้ว ' + d.today + ' • ถึงรอบทบทวน ' + d.due.length + ' ข้อ (เป้า ' + DAILY_GOAL + ' ข้อ/วัน)') + '</span>' +
+    (d.due.length ? '<button class="btn-earth btn-sm" id="bDaily">▶ เริ่ม ' + Math.min(DAILY_GOAL, d.due.length) + ' ข้อ</button>' : '') + '</div></div>';
+}
+function dailyBind() { var b = $('#bDaily'); if (b) b.onclick = function () { bankRun(dailyInfo().due.slice(0, DAILY_GOAL), DAILY_GOAL); }; }
 function bankStats() { var b = bankGet(), now = Date.now(), ks = Object.keys(b.items); return { total: ks.length, due: ks.filter(function (k) { return b.items[k].due <= now; }).length, mastered: b.mastered || 0 }; }
 function bankView() {
   var b = bankGet(), now = Date.now(), ks = Object.keys(b.items), st = bankStats(), byU = {};
   ks.forEach(function (k) { var it = b.items[k], u = it.u || '-'; (byU[u] = byU[u] || []).push(it); });
   var units = Object.keys(byU).sort(function (a, c) { var x = a.split('.').map(Number), y = c.split('.').map(Number); return x[0] - y[0] || x[1] - y[1]; });
   var next = ks.map(function (k) { return b.items[k].due; }).filter(function (d) { return d > now; }).sort()[0];
-  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🔁 คลังข้อที่ทำผิด</h2><p class="muted small">ข้อที่ตอบผิดจากบทเรียน แบบทดสอบ และสอบเสมือนจริงจะเข้าคลังอัตโนมัติ • ตอบถูก 1 ครั้ง → กลับมาอีกใน 1 วัน • ถูกติดกัน 2 ครั้ง → ออกจากคลัง ✅</p>' +
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2>🔁 คลังข้อที่ทำผิด</h2><p class="muted small">ข้อที่ตอบผิดจากบทเรียน แบบทดสอบ และสอบเสมือนจริงจะเข้าคลังอัตโนมัติ • ระบบเว้นระยะทบทวน: ตอบถูก → กลับมาอีกใน <b>1 วัน → 3 วัน → 7 วัน</b> • ถูกติดกัน 3 รอบ → ออกจากคลัง ✅ • ตอบผิด → เริ่มนับใหม่</p>' +
     '<div class="row" style="gap:8px;margin:8px 0">' + stat('ถึงกำหนดทบทวน', st.due, 'var(--earth)') + stat('อยู่ในคลัง', st.total) + stat('พิชิตแล้ว', st.mastered, 'var(--ok)') + '</div>' +
     (st.total ? '<div class="row"><button class="btn-earth" id="bkDue" ' + (st.due ? '' : 'disabled') + '>▶ ทบทวนที่ถึงกำหนด (' + st.due + ')</button><button class="btn-ghost" id="bkAll">ทบทวนทั้งหมด (' + st.total + ')</button></div>' + (!st.due && next ? '<p class="small muted">ข้อถัดไปถึงกำหนด ' + new Date(next).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) + '</p>' : '') : '<p>🎉 ยังไม่มีข้อที่ผิดค้างอยู่ — ลองทำ <button class="btn-ghost btn-sm" id="bkMock">📝 สอบเสมือนจริง</button></p>') +
-    '<p class="small muted">ข้อมูลคลังเก็บในเครื่องนี้ (เบราว์เซอร์นี้)</p></div>' +
+    '<p class="small muted">ข้อมูลคลังเก็บในเครื่องนี้ (เบราว์เซอร์นี้)</p></div>' + dailyCard() +
     (units.length ? '<div class="card"><h3>แยกตามหน่วย</h3>' + units.map(function (u) { var L = byU[u], d = L.filter(function (x) { return x.due <= now; }).length;
       return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>หน่วย ' + esc(u) + '</b> ' + L.length + ' ข้อ' + (d ? ' • ถึงกำหนด ' + d : '') + '</span><button class="btn-ghost btn-sm" data-bku="' + esc(u) + '">ทบทวน</button></div>'; }).join('') + '</div>' : ''));
-  $('#bBack').onclick = goHome;
+  $('#bBack').onclick = goHome; dailyBind();
   if ($('#bkMock')) $('#bkMock').onclick = mockMenu;
   if ($('#bkDue')) $('#bkDue').onclick = function () { bankRun(ks.filter(function (k) { return b.items[k].due <= now; })); };
   if ($('#bkAll')) $('#bkAll').onclick = function () { bankRun(ks); };
   $$('[data-bku]').forEach(function (x) { x.onclick = function () { bankRun(ks.filter(function (k) { return (b.items[k].u || '-') === x.dataset.bku; })); }; });
 }
 var BR = null;
-function bankRun(keys) {
+function bankRun(keys, lim) {
   var b = bankGet();
-  keys = shuffle(keys.filter(function (k) { return b.items[k]; })).slice(0, 20);
+  keys = shuffle(keys.filter(function (k) { return b.items[k]; })).slice(0, lim || 20);
   if (!keys.length) return bankView();
   BR = { keys: keys, i: 0, ok: 0, n: 0 }; bankCard();
 }
@@ -1035,16 +1092,16 @@ function bankCard() {
   var real = !!it.src, ord = real ? it.c.map(function (_, i) { return i; }) : shuffle(it.c.map(function (_, i) { return i; }));
   var c = ord.map(function (i) { return it.c[i]; }), a = ord.indexOf(it.a), L = real ? 'ABCD' : 'กขคง';
   render('<div class="card"><div class="row" style="justify-content:space-between"><b class="mitr">🔁 ทบทวน ' + (BR.i + 1) + '/' + BR.keys.length + '</b><button class="btn-ghost btn-sm" id="bkStop">หยุด</button></div><div class="bar" style="margin-top:6px"><i style="width:' + Math.round(BR.i * 100 / BR.keys.length) + '%"></i></div></div>' +
-    '<div class="card"><div class="w">' + (real ? exImg(it.src) : '') + '<div class="small muted">' + (real ? '📝 ' + esc(it.src) + ' • ' : '') + 'หน่วย ' + esc(it.u) + ' • ผิดมาแล้ว ' + (it.miss || 1) + ' ครั้ง' + (it.st ? ' • ถูกติดกัน ' + it.st + '/2' : '') + '</div><div class="q">' + esc(it.q) + '</div>' +
+    '<div class="card"><div class="w">' + (real ? exImg(it.src) : '') + '<div class="small muted">' + (real ? '📝 ' + esc(it.src) + ' • ' : '') + 'หน่วย ' + esc(it.u) + ' • ผิดมาแล้ว ' + (it.miss || 1) + ' ครั้ง' + (it.st ? ' • ถูกติดกัน ' + it.st + '/' + MASTER : '') + '</div><div class="q">' + esc(it.q) + '</div>' +
     c.map(function (x, ci) { return '<button class="opt" data-bk="' + ci + '"><b>' + L[ci] + '</b><span>' + esc(x) + '</span></button>'; }).join('') + '<div id="bkFb"></div></div></div>');
   hydrate();
   $('#bkStop').onclick = bankEnd;
   $$('[data-bk]').forEach(function (btn) { btn.onclick = function () {
     var ci = +btn.dataset.bk, ok = ci === a;
     $$('[data-bk]').forEach(function (x, j) { x.disabled = true; x.classList.add(j === a ? 'right' : j === ci ? 'wrong' : 'dim'); });
-    bankMark({ q: it.q, c: it.c, a: it.a, e: it.e, src: it.src, u: it.u }, ok); BR.n++; if (ok) { BR.ok++; cheer(); }
+    bankMark({ q: it.q, c: it.c, a: it.a, e: it.e, src: it.src, u: it.u }, ok); dailyTick(); BR.n++; if (ok) { BR.ok++; cheer(); }
     var left = bankGet().items[k];
-    $('#bkFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? (left ? '✔ ถูกต้อง! กลับมาทวนอีกครั้งพรุ่งนี้' : '✔ ถูกต้อง 2 ครั้งติด — พิชิตข้อนี้แล้ว 🏆') : '✘ คำตอบคือ ' + L[a] + ' “' + esc(c[a]) + '” — กลับมาทวนอีกครั้งในรอบนี้') + (it.e ? '<br>' + esc(it.e).replace(/\n/g, '<br>') : '') + '</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="bkNext">' + (BR.i + 1 < BR.keys.length ? 'ข้อต่อไป ▶' : 'สรุปผล') + '</button></div>';
+    $('#bkFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? (left ? '✔ ถูกต้อง! จะกลับมาให้ทวนอีกใน ' + Math.round(GAP[left.st] / DAY) + ' วัน' : '✔ ถูกต้อง 3 รอบติด — พิชิตข้อนี้แล้ว 🏆') : '✘ คำตอบคือ ' + L[a] + ' “' + esc(c[a]) + '” — กลับมาทวนอีกครั้งในรอบนี้') + (it.e ? '<br>' + esc(it.e).replace(/\n/g, '<br>') : '') + '</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="bkNext">' + (BR.i + 1 < BR.keys.length ? 'ข้อต่อไป ▶' : 'สรุปผล') + '</button></div>';
     if (!ok && BR.keys.length < 30) BR.keys.push(k);
     $('#bkNext').onclick = function () { BR.i++; BR.i < BR.keys.length ? bankCard() : bankEnd(); };
     $('#bkNext').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1346,6 +1403,38 @@ function teacherLesson(u, li) {
   LES = { u: u, li: li, L: L, p: 0, ans: ans, done: true, teacher: true };
   drawPage();
 }
+
+/* ---------- PWA: ติดตั้งเป็นแอป + เก็บบทเรียนไว้ใช้ออฟไลน์ ---------- */
+var INSTALL = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INSTALL = e; var b = $('#bInst'); if (b) b.classList.remove('hide'); });
+function pwaButtons() {
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return (standalone ? '' : '<button class="btn-ghost ' + (INSTALL || ios ? '' : 'hide') + '" id="bInst">📲 ติดตั้งแอป</button>') + '<button class="btn-ghost" id="bOff">📥 เก็บบทเรียนไว้ใช้ออฟไลน์</button>';
+}
+function pwaBind() {
+  var b = $('#bInst');
+  if (b) b.onclick = function () {
+    if (INSTALL) { INSTALL.prompt(); INSTALL.userChoice.then(function () { INSTALL = null; b.classList.add('hide'); }); }
+    else toast('iPhone/iPad: กดปุ่มแชร์ ⬆️ ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"', 6000);
+  };
+  var o = $('#bOff'); if (o) o.onclick = offlineAll;
+}
+function offlineAll() {
+  if (!navigator.onLine) return toast('ต้องเชื่อมต่ออินเทอร์เน็ตก่อนดาวน์โหลด');
+  if (!('caches' in window) || !navigator.serviceWorker || !navigator.serviceWorker.controller) return toast('เบราว์เซอร์นี้ยังไม่รองรับ ลองรีเฟรชหน้า 1 ครั้งแล้วกดใหม่', 4000);
+  var codes = (CFG.outline || []).filter(function (u) { return u.status === 'เปิด'; }).map(function (u) { return u.code; }), urls = [], i = 0;
+  toast('📥 กำลังเตรียมรายการ…', 2000); urls.push('content/mock.json?v=' + ((window.TGEO_CONFIG || {}).version || ''));
+  Promise.all(codes.map(function (c) { return fetch(fileOf(c) + '?v=' + (window.TGEO_VERSION || '1')).then(function (r) { return r.text(); }).then(function (t) { (t.match(/img\/[\w\-\/.]+?\.(?:webp|png|jpe?g|svg|gif)/g) || []).forEach(function (x) { if (urls.indexOf(x) < 0) urls.push(x); }); }, function () {}); })).then(function () {
+    var n = urls.length, done = 0, next = function () {
+      if (i >= n) { store('tgeo_offline', String(Date.now())); return toast('✅ เก็บบทเรียน ' + codes.length + ' หน่วย ภาพ ' + n + ' ภาพ ไว้ในเครื่องแล้ว ใช้งานออฟไลน์ได้', 5000); }
+      var u = urls[i++]; fetch(u).then(function () {}, function () {}).then(function () { done++; if (done % 10 === 0) toast('📥 ดาวน์โหลดภาพ ' + done + '/' + n, 1500); next(); });
+    };
+    for (var k = 0; k < 4; k++) next();
+  });
+}
+if ('serviceWorker' in navigator && !/[?&]demo\b/.test(location.search)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+window.addEventListener('online', function () { netBadge(); oqFlush(); });
+window.addEventListener('offline', netBadge);
 
 document.addEventListener('DOMContentLoaded', function () {
   $('#logo').onclick = function () { ME ? goHome() : CFG && showLogin(); };

@@ -186,3 +186,9 @@ footer a{display:inline-block;padding:10px 4px;margin:-10px 0}
 .cert h1{color:var(--brand);letter-spacing:2px}.cert .nm{color:var(--earth);border-bottom:2px solid #a8743f;display:inline-block;padding:0 18px 4px}
 @media print{.cert{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 /* /cert-theme */
+
+/* offline + daily review */
+#net{position:fixed;left:50%;bottom:12px;transform:translate(-50%,140%);background:#1f2933;color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:60;transition:transform .3s;max-width:92vw;text-align:center;box-shadow:0 6px 20px -8px #0008}
+#net.show{transform:translate(-50%,0)}
+.card.daily{border:2px solid var(--brand2);background:linear-gradient(135deg,#fff,var(--sand))}
+@media print{#net{display:none}}
