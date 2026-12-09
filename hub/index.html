@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f2933">
+<title>TGeo รวม 3 เล่ม | บทเรียนออนไลน์ สอวน. ภูมิศาสตร์</title>
+<link rel="icon" href="../icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.6 Sarabun,"Noto Sans Thai",system-ui,sans-serif;color:#1f2933;background:linear-gradient(160deg,#f7f1e8 0%,#fdf3f7 50%,#eef3fb 100%);min-height:100vh}
+h1,h2,h3,.mitr{font-family:Mitr,sans-serif;font-weight:500}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header{background:#1f2933;color:#fff}header .wrap{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.dots{display:flex;gap:4px}.dots i{width:14px;height:14px;border-radius:50%;display:block}
+.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 6px 24px -14px #0005;margin-bottom:16px}
+.books{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.book{border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 6px 24px -14px #0005;display:flex;flex-direction:column}
+.book .hd{color:#fff;padding:16px 18px}.book .hd b{font:500 20px Mitr,sans-serif;display:block}.book .bd{padding:14px 18px;flex:1;display:flex;flex-direction:column;gap:8px}
+.bar{height:10px;background:#0001;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.grow{flex:1}.muted{color:#5b6773}.small{font-size:14px}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:600 16px Sarabun,sans-serif;cursor:pointer;color:#fff;text-decoration:none;display:inline-block;text-align:center}
+.ghost{background:#f1f5f9;color:#1f2933}
+input{width:100%;padding:10px 12px;border:1px solid #d6dbe1;border-radius:10px;font:inherit}
+label{font-weight:600;font-size:15px}
+.ring{--p:0;width:96px;height:96px;border-radius:50%;background:conic-gradient(#1f2933 calc(var(--p)*1%),#e5e7eb 0);display:grid;place-items:center;flex:none}
+.ring b{width:76px;height:76px;border-radius:50%;background:#fff;display:grid;place-items:center;font:500 20px Mitr,sans-serif}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#f1f5f9;font-size:14px}
+.stat{flex:1;min-width:120px;background:#f8fafc;border-radius:12px;padding:10px 12px}.stat b{font:500 24px Mitr,sans-serif;display:block}
+#msg{min-height:1.4em}.ok{color:#15803d}.bad{color:#b91c1c}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="dots"><i style="background:#8b5a2b"></i><i style="background:#e79bb7"></i><i style="background:#3b82f6"></i></div><div class="grow"><b class="mitr" style="font-size:19px">TGeo รวม 3 เล่ม</b><br><small style="opacity:.8">บทเรียนออนไลน์ สอวน. ภูมิศาสตร์ • ครูสรเพชร</small></div><span id="who" class="small"></span></div></header>
+<main class="wrap" id="main"></main>
+<script>
+var BOOKS = [
+  { key: 'tgeo', path: 'tgeo-physical', name: 'ภูมิศาสตร์กายภาพ', icon: '🌋', c1: '#6b4423', c2: '#432914' },
+  { key: 'tgeoh', path: 'tgeo-human', name: 'ภูมิศาสตร์มนุษย์', icon: '🏙️', c1: '#c0577e', c2: '#8f3a5c' },
+  { key: 'tgeot', path: 'tgeo-technique', name: 'ภูมิศาสตร์เทคนิค', icon: '🛰️', c1: '#1e3a8a', c2: '#0f1f4d' }
+];
+var ROOT = location.pathname.replace(/\/tgeo-physical\/hub\/.*$/, '/'), DEMO = /[?&]demo\b/.test(location.search);
+function $(s) { return document.querySelector(s); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function url(b, rest) { return ROOT + b.path + '/' + (rest || '') + (DEMO ? '?demo' : ''); }
+function info(b) {
+  var snap = get(b.key + '_snap'), cfg = get(b.key + '_cfg'), r = { snap: snap, cfg: cfg, open: 0, passed: 0, certs: 0, due: 0, bank: 0 };
+  var open = cfg && cfg.outline ? cfg.outline.filter(function (o) { return o.status === 'เปิด'; }) : []; r.open = open.length;
+  if (snap && snap.progress) {
+    var U = snap.progress.units || {}, pass = cfg ? cfg.passPercent : 60;
+    open.forEach(function (o) { var p = U[o.code]; if (p && p.post && p.post.best >= pass) r.passed++; });
+    Object.keys(U).forEach(function (k) { if (U[k].cert) r.certs++; });
+    var bk = get(b.key + '_bank_' + snap.student.id), now = Date.now();
+    if (bk && bk.items) Object.keys(bk.items).forEach(function (k) { r.bank++; if (bk.items[k].due <= now) r.due++; });
+  }
+  return r;
+}
+function apiOf(b) {
+  return fetch(ROOT + b.path + '/js/config.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { var m = /api:\s*'([^']+)'/.exec(t); return m ? m[1] : ''; });
+}
+function call(api, action, payload) { return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, payload: payload }) }).then(function (r) { return r.json(); }); }
+function loginAll() {
+  var id = $('#hId').value.trim(), pw = $('#hPw').value; if (!id || !pw) return;
+  $('#msg').textContent = 'กำลังเข้าสู่ระบบทั้ง 3 เล่ม…';
+  Promise.all(BOOKS.map(function (b) {
+    return apiOf(b).then(function (api) {
+      if (!api) throw 'ไม่พบลิงก์ API';
+      return Promise.all([call(api, 'login', { studentId: id, password: pw }), call(api, 'config', {})]);
+    }).then(function (rs) {
+      var r = rs[0], c = rs[1]; if (c && c.ok) localStorage.setItem(b.key + '_cfg', JSON.stringify(c.data));
+      if (!r.ok) return { b: b, ok: false, err: r.error };
+      localStorage.setItem(b.key + '_token', r.data.token);
+      localStorage.setItem(b.key + '_snap', JSON.stringify({ token: r.data.token, student: r.data.student, progress: r.data.progress || {} }));
+      return { b: b, ok: true };
+    }).catch(function (e) { return { b: b, ok: false, err: String(e) }; });
+  })).then(function (res) {
+    var ok = res.filter(function (x) { return x.ok; }).length;
+    draw(res.filter(function (x) { return !x.ok; }));
+    $('#msg').innerHTML = ok === 3 ? '<span class="ok">✅ เข้าสู่ระบบครบทั้ง 3 เล่ม</span>' : '<span class="bad">เข้าได้ ' + ok + '/3 เล่ม</span>';
+  });
+}
+function logoutAll() { BOOKS.forEach(function (b) { ['_token', '_snap'].forEach(function (s) { localStorage.removeItem(b.key + s); }); }); draw(); }
+function draw(fails) {
+  var I = BOOKS.map(info), me = (I.filter(function (x) { return x.snap; })[0] || {}).snap, failMap = {};
+  (fails || []).forEach(function (f) { failMap[f.b.key] = f.err; });
+  var open = 0, passed = 0, certs = 0, due = 0; I.forEach(function (x) { open += x.open; passed += x.passed; certs += x.certs; due += x.due; });
+  var pct = open ? Math.round(passed * 100 / open) : 0;
+  $('#who').innerHTML = me ? esc(me.student.prefix + me.student.first) + ' <button class="btn ghost" style="padding:4px 10px;font-size:14px" id="bOut">ออก</button>' : '';
+  var login = '<div class="card" style="max-width:520px;margin:0 auto 16px"><h2 style="margin-top:0">🔑 เข้าสู่ระบบครั้งเดียว ใช้ได้ทั้ง 3 เล่ม</h2>' + (DEMO ? '<p class="small muted">โหมดทดลอง: เข้าสู่ระบบในแต่ละเล่มก่อน หน้านี้จะดึงความคืบหน้ามาแสดง</p>' :
+    '<label>เลขประจำตัว / อีเมล</label><input id="hId" autocomplete="username"><label style="margin-top:8px;display:block">รหัสผ่าน</label><input id="hPw" type="password" autocomplete="current-password">' +
+    '<button class="btn" style="background:#1f2933;margin-top:12px;width:100%" id="bIn">เข้าสู่ระบบ</button><div id="msg" class="small" style="margin-top:8px"></div>' +
+    '<p class="small muted">ใช้เลขประจำตัวและรหัสผ่านเดียวกับที่สมัครไว้ในแต่ละเล่ม ถ้าเล่มไหนยังไม่ได้สมัคร กดปุ่ม "สมัคร/เข้าเล่มนี้" ด้านล่าง</p>') + '</div>';
+  $('#main').innerHTML = (me ? '<div class="card"><div class="row" style="gap:18px"><div class="ring" style="--p:' + pct + '"><b>' + pct + '%</b></div><div class="grow"><h2 style="margin:0">สวัสดี ' + esc(me.student.first) + ' 👋</h2><div class="muted">ภาพรวม TGeo ทั้ง 3 เล่ม</div>' +
+      '<div class="row" style="margin-top:10px;gap:8px"><div class="stat"><span class="small muted">ผ่านแล้ว</span><b>' + passed + '/' + open + '</b><span class="small muted">หน่วย</span></div><div class="stat"><span class="small muted">เกียรติบัตร</span><b>' + certs + '</b><span class="small muted">ใบ</span></div><div class="stat"><span class="small muted">ถึงรอบทบทวน</span><b>' + due + '</b><span class="small muted">ข้อ</span></div></div></div></div></div>' + (I.some(function (x) { return !x.snap; }) && !DEMO ? login : '') : login) +
+    '<div class="books">' + BOOKS.map(function (b, i) {
+      var x = I[i], p = x.open ? Math.round(x.passed * 100 / x.open) : 0, f = failMap[b.key];
+      return '<div class="book"><div class="hd" style="background:linear-gradient(150deg,' + b.c1 + ',' + b.c2 + ')"><span style="font-size:28px">' + b.icon + '</span><b>' + b.name + '</b><span class="small" style="opacity:.85">' + (x.open ? x.open + ' หน่วย' : 'TGeo') + '</span></div><div class="bd">' +
+        (x.snap ? '<div class="row small"><span class="grow">ผ่าน ' + x.passed + '/' + x.open + ' หน่วย</span><b>' + p + '%</b></div><div class="bar"><i style="width:' + p + '%;background:' + b.c1 + '"></i></div>' +
+          '<div class="small muted">🏅 เกียรติบัตร ' + x.certs + ' ใบ • 🔁 คลังข้อผิด ' + x.bank + ' ข้อ' + (x.due ? ' • <b style="color:' + b.c1 + '">ถึงรอบ ' + x.due + '</b>' : '') + '</div>'
+          : '<div class="small muted">' + (f ? '⚠️ ' + esc(f) : 'ยังไม่ได้เข้าสู่ระบบเล่มนี้') + '</div>') +
+        '<div class="row" style="margin-top:auto;gap:8px"><a class="btn grow" style="background:' + b.c1 + '" href="' + url(b) + '">' + (x.snap ? '▶ เรียนต่อ' : 'สมัคร/เข้าเล่มนี้') + '</a></div></div></div>';
+    }).join('') + '</div>' +
+    '<p class="small muted" style="text-align:center;margin-top:18px">ข้อสอบ TGeo เป็นลิขสิทธิ์ของมูลนิธิ สอวน. ใช้เพื่อการฝึกฝนเท่านั้น</p>';
+  if ($('#bIn')) { $('#bIn').onclick = loginAll; $('#hPw').onkeydown = function (e) { if (e.key === 'Enter') loginAll(); }; }
+  if ($('#bOut')) $('#bOut').onclick = logoutAll;
+}
+draw();
+</script>
+</body>
+</html>
