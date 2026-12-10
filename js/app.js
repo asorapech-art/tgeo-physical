@@ -1684,7 +1684,7 @@ function certPNG(c) {
   T('ขอมอบให้ไว้เพื่อแสดงว่า', 560, '400 56px Sarabun, sans-serif');
   T(c.name || '', 720, '500 110px Mitr, sans-serif', earth);
   var nw = Math.min(W - 500, x.measureText(c.name || '').width + 140); x.strokeStyle = brand2; x.lineWidth = 5; x.beginPath(); x.moveTo(W / 2 - nw / 2, 760); x.lineTo(W / 2 + nw / 2, 760); x.stroke();
-  T(c.room ? (/^ม\.\d/.test(c.room) ? 'ห้อง ' + c.room : c.room) : '', 840, '400 50px Sarabun, sans-serif');
+  T(c.room && !/^ม\.\d/.test(c.room) ? c.room : '', 840, '400 50px Sarabun, sans-serif');
   T('ผ่านการเรียนรู้ ' + (c.title || ''), 950, '600 56px Sarabun, sans-serif');
   T('หลักสูตร ' + (c.course || '') + ' ด้วยคะแนนร้อยละ ' + (c.score || ''), 1030, '400 52px Sarabun, sans-serif');
   T('ให้ไว้ ณ วันที่ ' + (c.date || ''), 1120, '400 50px Sarabun, sans-serif');
@@ -1768,7 +1768,7 @@ function certBg() {
 
 function certHTML(c, verified) {
   var url = (c.site || location.href.split('#')[0]) + '#verify=' + encodeURIComponent(c.no);
-  return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div><div>' + esc(c.room ? (/^ม\.\d/.test(c.room) ? 'ห้อง ' + c.room : c.room) : '') + '</div><p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
+  return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div>' + (c.room && !/^ม\.\d/.test(c.room) ? '<div>' + esc(c.room) + '</div>' : '') + '<p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
     '<div class="signs"><div><img class="sig" src="img/signature.png" alt="" onerror="this.remove()">' + esc(c.teacher) + '<br>' + esc(c.teacherPosition) + '</div>' + (c.director ? '<div>' + esc(c.director) + '<br>' + esc(c.directorPosition) + '</div>' : '') + '</div><div class="certqr"><div class="small muted">เลขที่ ' + esc(c.no) + '<br>สแกนเพื่อตรวจสอบ</div><div id="qr"></div></div></div>' +
     '<script type="text/x" id="qrurl">' + esc(url) + '<\/script>';
 }

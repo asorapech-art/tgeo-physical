@@ -1,5 +1,5 @@
 /* TGeo service worker — ใช้งานออฟไลน์ */
-var V = 'tgeo-physical-2026.12.11p4', SHELL = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/api.js', 'js/app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var V = 'tgeo-physical-2026.12.11p5', SHELL = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/api.js', 'js/app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('tgeo-physical-') === 0 && k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 function put(req, res) { if (res && (res.ok || res.type === 'opaque')) { var c = res.clone(); caches.open(V).then(function (ca) { ca.put(req, c); }); } return res; }
