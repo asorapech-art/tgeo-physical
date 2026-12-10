@@ -3,6 +3,7 @@
  *  • แข่งระหว่างห้อง (room league)
  *  • ครูมอบหมายงาน + นักเรียนดูงานที่ได้รับ
  *  • รายงานผู้เรียนรายบุคคล (ข้อมูลสำหรับหน้า PDF)
+ *  • สร้างเกียรติบัตรใหม่ (ดึงชื่อ-ห้อง/โรงเรียน และคะแนนล่าสุด เลขที่และวันที่ออกเดิม QR ยังใช้ได้)
  * วางเป็นไฟล์ใหม่ชื่อ TGeoPlus ต่อจาก Code.gs (ต้องอยู่ลำดับหลัง Code.gs)
  * สร้างแท็บใหม่ "งานที่มอบหมาย" ให้เองเมื่อใช้ครั้งแรก ไม่แก้ไขแท็บเดิม
  */
@@ -86,5 +87,28 @@
     var mocks = (mockBy()[id] || []).slice(-10);
     return { id: id, name: v[1] + v[2] + ' ' + v[3], room: v[11] === 'ภายนอก' ? String(v[12]) : String(v[4]), no: v[5], type: v[11] === 'ภายนอก' ? 'ภายนอก' : 'ใน',
       lastLogin: fmt(v[9]), pts: pr ? num(pr.values[5]) : 0, updated: pr ? fmt(pr.values[6]) : '', res: res, bank: prog.bank || null, mocks: mocks, pass: num(settings().passPercent) || 60 };
+  };
+  /** สร้างเกียรติบัตรใหม่: ปรับชื่อ ห้อง/โรงเรียน และคะแนนให้ตรงข้อมูลปัจจุบัน (เลขที่+วันที่ออกคงเดิม) */
+  var certSync = function (id) {
+    var st = findRow(sheet('STU'), id); if (!st) throw new Error('ไม่พบข้อมูลนักเรียน');
+    var v = st.values, ext = v[11] === 'ภายนอก', name = v[1] + v[2] + ' ' + v[3], room = ext ? String(v[12]) + (v[13] ? ' จ.' + v[13] : '') : String(v[4]);
+    var best = {}; data('RES').forEach(function (x) { if (sid(x[0]) === id && x[5] !== '') best[sid(x[3])] = num(x[5]); });
+    var sh = sheet('CERT'), lr = sh.getLastRow(), out = []; if (lr < 2) return out;
+    var vals = sh.getRange(2, 1, lr - 1, 8).getValues();
+    vals.forEach(function (row, i) {
+      if (sid(row[2]) !== id) return;
+      var m = /^หน่วย\s+([\d.]+)/.exec(String(row[6])), sc = m && best[m[1]] !== undefined ? best[m[1]] : row[7];
+      sh.getRange(i + 2, 4, 1, 2).setValues([[name, room]]); sh.getRange(i + 2, 8).setValue(sc);
+      row[3] = name; row[4] = room; row[7] = sc; out.push(row);
+    });
+    return out;
+  };
+  API.certRefresh = function (p) {
+    var stu = auth(p.token);
+    return locked(function () { var rows = certSync(stu.id), r = rows.filter(function (x) { return String(x[0]) === String(p.no); })[0]; if (!r) throw new Error('ไม่พบเกียรติบัตร'); var c = certInfo(r); c.message = 'สร้างเกียรติบัตรใหม่แล้ว'; return c; });
+  };
+  API.adminCertRefresh = function (p) {
+    admin(p.token);
+    return locked(function () { var rows = certSync(sid(p.studentId)); return { n: rows.length, message: rows.length ? 'สร้างเกียรติบัตรใหม่ ' + rows.length + ' ใบ' : 'นักเรียนคนนี้ยังไม่มีเกียรติบัตร' }; });
   };
 })();

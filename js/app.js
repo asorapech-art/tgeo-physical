@@ -1654,7 +1654,7 @@ function adminReportView(id) {
     var cov = 0, sum = 0; Object.keys(w).forEach(function (u) { var x = acc[u]; if (x && x[1] >= 2) { cov += w[u]; sum += w[u] * x[0] / x[1]; } });
     var pred = cov ? Math.round(sum / cov * 100) : null, passed = units.filter(function (o) { return r.res[o.code] && r.res[o.code].pass; }).length;
     var weak = units.map(function (o) { var x = r.res[o.code]; return { o: o, v: x && x.post !== '' ? +x.post : null }; }).filter(function (x) { return x.v !== null && x.v < pass; });
-    render('<div class="no-print row"><button class="btn-ghost btn-sm" id="rpBack">← กลับ</button><button class="btn-earth btn-sm" id="rpPrint">🖨️ พิมพ์ / บันทึก PDF</button></div>' +
+    render('<div class="no-print row"><button class="btn-ghost btn-sm" id="rpBack">← กลับ</button><button class="btn-earth btn-sm" id="rpPrint">🖨️ พิมพ์ / บันทึก PDF</button><button class="btn-ghost btn-sm" id="rpCert">🔄 สร้างเกียรติบัตรใหม่ทั้งหมดของคนนี้</button></div>' +
       '<div class="report" id="report"><div class="rphead"><div><h2>รายงานผลการเรียนรายบุคคล</h2><div class="muted">' + esc(CFG.courseName) + ' • ' + esc(CFG.schoolName) + '</div></div><div class="small" style="text-align:right">พิมพ์เมื่อ ' + new Date().toLocaleDateString('th-TH', { dateStyle: 'long' }) + '</div></div>' +
       '<div class="rpinfo"><div><b>' + esc(r.name) + '</b><br>' + (r.type === 'ภายนอก' ? esc(r.room) : 'ห้อง ' + esc(r.room) + ' เลขที่ ' + esc(r.no)) + ' • เลขประจำตัว ' + esc(r.id) + '</div><div class="kpis"><div class="kpi"><b>' + passed + '/' + units.length + '</b>หน่วยที่ผ่าน</div><div class="kpi"><b>' + r.pts + '</b>แต้มสะสม</div><div class="kpi"><b>' + (pred === null ? '–' : pred + '%') + '</b>คะแนนพยากรณ์</div></div></div>' +
       '<h3>ผลรายหน่วย (เกณฑ์ผ่าน ' + pass + '%)</h3><table class="rptab"><tr><th>หน่วย</th><th>ก่อนเรียน</th><th>หลังเรียน (ดีสุด)</th><th>ครั้งที่สอบ</th><th>ผล</th></tr>' +
@@ -1664,6 +1664,7 @@ function adminReportView(id) {
       (pred !== null ? '<li>คะแนนพยากรณ์จากสอบเสมือนจริง ≈ ' + pred + '% (ครอบคลุมเนื้อหา ' + Math.round(cov * 100) + '%)</li>' : '') + (r.bank ? '<li>คลังข้อที่ผิด ' + r.bank.total + ' ข้อ (ถึงรอบทบทวน ' + r.bank.due + ' • พิชิตแล้ว ' + r.bank.mastered + ')</li>' : '') + (!weak.length && pred === null && !r.bank ? '<li>ยังไม่มีข้อมูลเพียงพอ</li>' : '') + '</ul>' +
       '<div class="rpfoot"><div>เข้าใช้ล่าสุด ' + esc(r.lastLogin || '–') + '</div><div class="rpsign"><img src="img/signature.png" alt="" onerror="this.remove()"><div>(' + esc(CFG.teacherName || 'ครูผู้สอน') + ')</div><div>' + esc(CFG.teacherPosition || 'ครูผู้สอน') + '</div></div></div></div>');
     $('#rpBack').onclick = function () { adminStudents(); };
+    $('#rpCert').onclick = function () { var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; return; } call('adminCertRefresh', { token: ADM.token, studentId: r.id }).then(function (x) { toast('✅ ' + x.message, 4000); b.remove(); }); };
     $('#rpPrint').onclick = function () { document.body.classList.add('print-report'); window.print(); setTimeout(function () { document.body.classList.remove('print-report'); }, 800); };
   }, function (e) { if (/ไม่รู้จัก|unknown/i.test(String(e))) toast('ต้องติดตั้งไฟล์ TGeoPlus.gs ใน Apps Script ก่อน', 5000); });
 }
@@ -1673,7 +1674,7 @@ function certPNG(c) {
   var W = 2339, H = 1654, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var x = cv.getContext('2d');
   var css = getComputedStyle(document.documentElement), col = function (v, d) { return (css.getPropertyValue(v) || d).trim() || d; };
   var brand = col('--brand', '#1e3a8a'), brand2 = col('--brand2', '#3b82f6'), earth = col('--earth', '#b45309'), sand = col('--sand', '#f6efe3'), ink = col('--ink', '#1f2933');
-  var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, sand); g.addColorStop(0.35, '#ffffff'); g.addColorStop(0.65, '#ffffff'); g.addColorStop(1, sand); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  certArt(x, W, H, { brand: brand, brand2: brand2, earth: earth, sand: sand, ink: ink }, true);
   x.strokeStyle = brand; x.lineWidth = 26; x.strokeRect(40, 40, W - 80, H - 80); x.lineWidth = 6; x.strokeRect(80, 80, W - 160, H - 160); x.strokeStyle = brand2; x.lineWidth = 3; x.strokeRect(96, 96, W - 192, H - 192);
   x.strokeStyle = brand2; x.lineWidth = 8; [[130, 130, 1, 1], [W - 130, 130, -1, 1], [130, H - 130, 1, -1]].forEach(function (p) { x.beginPath(); x.moveTo(p[0], p[1] + p[3] * 150); x.lineTo(p[0], p[1]); x.lineTo(p[0] + p[2] * 150, p[1]); x.stroke(); });
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -1704,6 +1705,67 @@ function certPNG(c) {
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('500 60px Mitr'), document.fonts.load('400 40px Sarabun'), document.fonts.load('600 40px Sarabun')]).then(go, go); else go();
 }
 
+/* ---------- 🎨 ลายน้ำเกียรติบัตร: เส้นชั้นความสูงจาง (ทุกเล่ม) + ลายประจำเล่ม ---------- */
+var CERT_KIND = { tgeo: 'phy', tgeoh: 'hum', tgeot: 'tec' }['tgeo'] || 'phy';
+function certColors() {
+  var css = getComputedStyle(document.documentElement), col = function (v, d) { return (css.getPropertyValue(v) || '').trim() || d; };
+  return { brand: col('--brand', '#1e3a8a'), brand2: col('--brand2', '#3b82f6'), earth: col('--earth', '#b45309'), sand: col('--sand', '#f6efe3'), ink: col('--ink', '#1f2933') };
+}
+function certArt(x, W, H, C, withBg) {
+  var k = W / 2339, rnd = (function (s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(CERT_KIND === 'phy' ? 11 : CERT_KIND === 'hum' ? 29 : 47);
+  if (withBg) { var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.sand); g.addColorStop(0.35, '#ffffff'); g.addColorStop(0.65, '#ffffff'); g.addColorStop(1, C.sand); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
+  // เส้นชั้นความสูง: เนินหลายลูก รูปทรงคดเคี้ยว ทุก 5 เส้นเป็นเส้นหลัก (index contour)
+  var hills = [[0.06, 0.12, 14, 70], [0.95, 0.9, 14, 66], [0.9, 0.08, 9, 58], [0.08, 0.95, 8, 56], [0.5, 0.55, 6, 120]];
+  hills.forEach(function (h, hi) {
+    var cx = h[0] * W, cy = h[1] * H, a1 = rnd() * 6.3, a2 = rnd() * 6.3, a3 = rnd() * 6.3;
+    for (var i = 1; i <= h[2]; i++) {
+      var r0 = i * h[3] * k, idx = i % 5 === 0; x.beginPath();
+      for (var t = 0; t <= 6.30; t += 0.04) {
+        var r = r0 * (1 + 0.13 * Math.sin(3 * t + a1 + i * 0.07) + 0.07 * Math.sin(5 * t + a2) + 0.04 * Math.sin(8 * t + a3 + i * 0.1));
+        var px = cx + r * Math.cos(t) * 1.25, py = cy + r * Math.sin(t) * 0.85; t === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+      }
+      x.closePath(); x.strokeStyle = C.brand2; x.globalAlpha = hi === 4 ? (idx ? 0.07 : 0.035) : (idx ? 0.16 : 0.08); x.lineWidth = (idx ? 3.2 : 1.6) * k; x.stroke();
+    }
+  });
+  x.globalAlpha = 1;
+  var A = function (a) { x.globalAlpha = a; };
+  if (CERT_KIND === 'phy') {
+    // ทิวเขา + ภูเขาไฟ + คลื่น ตามธีมภูมิศาสตร์กายภาพ
+    var ridge = function (base, amp, col, a, seed) { x.beginPath(); x.moveTo(0, H); for (var X = 0; X <= W; X += 8 * k) { var y = base - amp * (0.55 * Math.abs(Math.sin(X / (260 * k) + seed)) + 0.3 * Math.abs(Math.sin(X / (97 * k) + seed * 2)) + 0.15 * Math.sin(X / (41 * k))); x.lineTo(X, y); } x.lineTo(W, H); x.closePath(); x.fillStyle = col; A(a); x.fill(); };
+    ridge(H - 120 * k, 230 * k, C.brand2, 0.06, 1.3); ridge(H - 70 * k, 150 * k, C.brand, 0.06, 2.1);
+    var vx = W * 0.82, vb = H - 120 * k; x.beginPath(); x.moveTo(vx - 330 * k, vb); x.lineTo(vx - 70 * k, vb - 330 * k); x.lineTo(vx + 60 * k, vb - 330 * k); x.lineTo(vx + 330 * k, vb); x.closePath(); x.fillStyle = C.earth; A(0.06); x.fill();
+    A(0.09); x.fillStyle = C.earth; [[0, 40, 30], [30, 90, 38], [-25, 150, 46], [15, 215, 54]].forEach(function (p) { x.beginPath(); x.arc(vx + p[0] * k, vb - 330 * k - p[1] * k, p[2] * k, 0, 6.3); x.fill(); });
+    x.strokeStyle = C.brand2; x.lineWidth = 4 * k; A(0.1); for (var j = 0; j < 3; j++) { x.beginPath(); for (var X2 = 0; X2 <= W * 0.4; X2 += 6 * k) { var y2 = 330 * k + j * 34 * k + 10 * k * Math.sin(X2 / (40 * k) + j); X2 === 0 ? x.moveTo(X2 + 150 * k, y2) : x.lineTo(X2 + 150 * k, y2); } x.stroke(); }
+  } else if (CERT_KIND === 'hum') {
+    // เส้นขอบฟ้าเมือง + เครือข่ายถนน/ชุมชน + พีระมิดประชากร ตามธีมภูมิศาสตร์มนุษย์
+    var X = 0, base = H - 95 * k; x.fillStyle = C.brand; A(0.07);
+    while (X < W) { var bw = (50 + rnd() * 90) * k, bh = (90 + rnd() * 300) * k * (Math.abs(X - W / 2) < 500 * k ? 0.55 : 1); x.fillRect(X, base - bh, bw - 8 * k, bh + 95 * k); if (rnd() > 0.7) { x.beginPath(); x.moveTo(X, base - bh); x.lineTo(X + (bw - 8 * k) / 2, base - bh - 50 * k); x.lineTo(X + bw - 8 * k, base - bh); x.fill(); } X += bw; }
+    A(0.12); x.strokeStyle = C.brand2; x.lineWidth = 3 * k; var nodes = []; for (var n = 0; n < 16; n++) nodes.push([W * (0.66 + rnd() * 0.3), H * (0.08 + rnd() * 0.34)]);
+    nodes.forEach(function (a, i) { nodes.slice(i + 1).forEach(function (b) { if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 260 * k) { x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); } }); });
+    x.fillStyle = C.earth; A(0.16); nodes.forEach(function (a, i) { x.beginPath(); x.arc(a[0], a[1], (i % 4 === 0 ? 16 : 8) * k, 0, 6.3); x.fill(); });
+    A(0.08); x.fillStyle = C.brand; var px0 = 250 * k, py0 = 520 * k; [40, 62, 80, 92, 100, 98, 90, 76, 58, 36, 18].forEach(function (v, i) { var w = v * 1.6 * k, y = py0 - i * 30 * k; x.fillRect(px0 - w, y, w - 4 * k, 24 * k); x.fillRect(px0 + 4 * k, y, w * 0.96, 24 * k); });
+  } else {
+    // กริดพิกัด + วงโคจรดาวเทียม + เข็มทิศ + จุดภาพ (pixel) ตามธีมภูมิศาสตร์เทคนิค
+    x.strokeStyle = C.brand2; x.lineWidth = 2 * k; A(0.07);
+    for (var gx = 0; gx <= W; gx += 130 * k) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+    for (var gy = 0; gy <= H; gy += 130 * k) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+    var ex = W * 0.82, ey = H * 0.24; A(0.13); x.lineWidth = 3.5 * k; x.beginPath(); x.arc(ex, ey, 120 * k, 0, 6.3); x.stroke();
+    x.save(); x.translate(ex, ey); for (var m = -2; m <= 2; m++) { x.beginPath(); x.ellipse(0, 0, Math.abs(m) * 45 * k + 1, 120 * k, 0, 0, 6.3); x.stroke(); } x.beginPath(); x.ellipse(0, 0, 120 * k, 40 * k, 0, 0, 6.3); x.stroke();
+    x.rotate(-0.45); x.setLineDash([16 * k, 14 * k]); x.beginPath(); x.ellipse(0, 0, 300 * k, 95 * k, 0, 0, 6.3); x.stroke(); x.setLineDash([]);
+    x.fillStyle = C.brand; A(0.2); x.fillRect(260 * k, -40 * k, 40 * k, 28 * k); x.fillRect(220 * k, -32 * k, 34 * k, 12 * k); x.fillRect(306 * k, -32 * k, 34 * k, 12 * k); x.restore();
+    var cx2 = W * 0.13, cy2 = H * 0.8; x.save(); x.translate(cx2, cy2); x.fillStyle = C.brand; A(0.09); for (var q = 0; q < 4; q++) { x.beginPath(); x.moveTo(0, -150 * k); x.lineTo(30 * k, 0); x.lineTo(-30 * k, 0); x.closePath(); x.fill(); x.rotate(Math.PI / 2); } x.restore();
+    x.font = '700 ' + Math.round(46 * k) + 'px Mitr, sans-serif'; x.textAlign = 'center'; A(0.12); x.fillText('N', cx2, cy2 - 170 * k);
+    for (var pxl = 0; pxl < 7; pxl++) for (var pyl = 0; pyl < 5; pyl++) { A(0.03 + rnd() * 0.09); x.fillStyle = rnd() > 0.5 ? C.brand2 : C.brand; x.fillRect(W * 0.62 + pxl * 46 * k, H - 330 * k + pyl * 46 * k, 42 * k, 42 * k); }
+  }
+  x.restore();
+}
+function certBg() {
+  var el = $('.cert'); if (!el) return;
+  try { var cv = document.createElement('canvas'); cv.width = 1400; cv.height = 990; var C = certColors(); certArt(cv.getContext('2d'), 1400, 990, C, true);
+    el.style.backgroundImage = 'url(' + cv.toDataURL('image/png') + ')'; el.style.backgroundSize = '100% 100%'; } catch (e) {}
+}
+
 function certHTML(c, verified) {
   var url = (c.site || location.href.split('#')[0]) + '#verify=' + encodeURIComponent(c.no);
   return '<div class="cert"><div class="mitr muted">' + esc(c.school) + '</div><h1>เกียรติบัตร</h1><div>ขอมอบให้ไว้เพื่อแสดงว่า</div><div class="nm">' + esc(c.name) + '</div><div>' + esc(c.room ? (/^ม\.\d/.test(c.room) ? 'ห้อง ' + c.room : c.room) : '') + '</div><p>ผ่านการเรียนรู้ ' + esc(c.title) + '<br>หลักสูตร ' + esc(c.course) + ' ด้วยคะแนนร้อยละ ' + esc(c.score) + '</p><div>ให้ไว้ ณ วันที่ ' + esc(c.date) + '</div>' +
@@ -1712,7 +1774,9 @@ function certHTML(c, verified) {
 }
 function drawQR() { var el = $('#qr'), u = $('#qrurl'); if (el && u && window.QRCode) new window.QRCode(el, { text: u.textContent, width: 160, height: 160, correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0 }); }
 function certView(no) {
-  call('certificate', { no: no }).then(function (c) { render('<div class="no-print row"><button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><button class="btn-earth btn-sm" id="bPng">🖼️ ดาวน์โหลด PNG (A4 แนวนอน)</button><button class="btn-ghost btn-sm" id="bPrint">🖨️ พิมพ์ / PDF</button></div><div style="margin-top:12px">' + certHTML(c) + '</div>'); drawQR(); $('#bBack').onclick = goHome; $('#bPng').onclick = function () { setTimeout(function () { certPNG(c); }, 150); }; $('#bPrint').onclick = function () { window.print(); }; });
+  call('certificate', { no: no }).then(function (c) { render('<div class="no-print row"><button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><button class="btn-earth btn-sm" id="bPng">🖼️ ดาวน์โหลด PNG (A4 แนวนอน)</button><button class="btn-ghost btn-sm" id="bPrint">🖨️ พิมพ์ / PDF</button><button class="btn-ghost btn-sm" id="bRe" title="ใช้เมื่อแก้ชื่อ-สกุล ห้อง/โรงเรียน หรือข้อมูลผิด">🔄 สร้างใหม่</button></div><div style="margin-top:12px">' + certHTML(c) + '</div>'); drawQR(); certBg();
+    $('#bRe').onclick = function () { var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '🔄 แตะอีกครั้ง: ดึงชื่อ/ห้อง/คะแนนล่าสุด'; return; } b.disabled = true;
+      call('certRefresh', { no: c.no }).then(function (r) { toast('✅ ' + (r.message || 'สร้างใหม่แล้ว') + ' • เลขที่เดิม QR ใช้ได้เหมือนเดิม', 4000); certView(c.no); }, function (e) { b.disabled = false; if (/ไม่รู้จัก|unknown/i.test(String(e))) toast('ครูต้องอัปเดตไฟล์ TGeoPlus ใน Apps Script ก่อน', 4000); }); }; $('#bBack').onclick = goHome; $('#bPng').onclick = function () { setTimeout(function () { certPNG(c); }, 150); }; $('#bPrint').onclick = function () { window.print(); }; });
 }
 function verifyView(no) {
   call('verify', { no: no }).then(function (c) { render('<div class="card center">' + (c.valid ? '<h2 style="color:var(--ok)">✅ เกียรติบัตรนี้ออกโดยระบบจริง</h2><p>' + esc(c.no) + ' • ' + esc(c.name) + ' • ' + esc(c.title) + ' • ' + esc(c.date) + '</p>' : '<h2 style="color:var(--bad)">❌ ไม่พบเกียรติบัตรเลขนี้</h2>') + '<button class="btn" id="bH">ไปหน้าบทเรียน</button></div>'); $('#bH').onclick = function () { location.hash = ''; ME ? goHome() : showLogin(); }; });

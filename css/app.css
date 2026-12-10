@@ -242,3 +242,6 @@ footer a{display:inline-block;padding:10px 4px;margin:-10px 0}
 .cert{position:relative;padding-bottom:70px}.cert .certqr{position:absolute;right:22px;bottom:20px;display:flex;align-items:flex-end;gap:8px;z-index:2}.cert .certqr #qr{background:#fff;padding:4px;line-height:0}.cert .certqr #qr img,.cert .certqr #qr canvas{width:64px!important;height:64px!important}.cert .certqr .small{text-align:right;font-size:11px;line-height:1.3}
 .cert::after{right:auto;left:14px;border-left:3px solid;border-right:0;border-color:inherit}
 @media print{body.print-report .report{box-shadow:none;margin:0;max-width:none;padding:0}@page{size:A4}}
+
+/* plus3: cert art */
+.cert{background-color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
