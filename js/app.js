@@ -13,6 +13,191 @@ function store(k, v) { try { if (v === null) localStorage.removeItem(k); else lo
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 /* ---------- เอฟเฟกต์เสียง (Web Audio ไม่ต้องโหลดไฟล์) ---------- */
+/* ---------- 📖 คลังศัพท์ไทย–อังกฤษ: ค้นหา • แฟลชการ์ด • เกมจับคู่ศัพท์ ---------- */
+var GL = { data: null, scope: 'me', unit: '', tab: 'list', q: '', front: 'en' };
+var GL_BOOKS = [['phy', 'tgeo-physical', 'กายภาพ'], ['hum', 'tgeo-human', 'มนุษย์'], ['tec', 'tgeo-technique', 'เทคนิค']];
+function glMine() { return { tgeo: 'phy', tgeoh: 'hum', tgeot: 'tec' }['tgeo']; }
+function glLoad() {
+  if (GL.data) return Promise.resolve(GL.data);
+  var me = glMine(), ver = (window.TGEO_CONFIG || {}).version || '1';
+  return Promise.all(GL_BOOKS.map(function (b) {
+    var url = b[0] === me ? 'content/glossary.json?v=' + ver : '../' + b[1] + '/content/glossary.json?v=' + ver;
+    return fetch(url).then(function (r) { return r.ok ? r.json() : []; }, function () { return []; }).then(function (L) { return L.map(function (x) { return { th: x[0], en: x[1], u: x[2], b: b[0], bn: b[2] }; }); });
+  })).then(function (all) { GL.data = [].concat.apply([], all); return GL.data; });
+}
+function glPool(useQ) {
+  var me = glMine(), q = useQ ? GL.q.trim().toLowerCase() : '';
+  return GL.data.filter(function (x) { return (GL.scope === 'all' || x.b === me) && (!GL.unit || (x.b + ':' + x.u) === GL.unit) && (!q || x.th.indexOf(q) >= 0 || x.en.toLowerCase().indexOf(q) >= 0); });
+}
+function glSay(t) { try { if (!window.speechSynthesis) return toast('อุปกรณ์นี้อ่านออกเสียงไม่ได้'); speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} }
+function glMCQ(x) {
+  var others = shuffle(GL.data.filter(function (y) { return y.b === x.b && y.th !== x.th; })).slice(0, 3).map(function (y) { return y.th; });
+  var c = shuffle([x.th].concat(others));
+  return { q: 'ศัพท์ “' + x.en + '” ตรงกับข้อใด', c: c, a: c.indexOf(x.th), e: x.en + ' = ' + x.th + ' (เล่ม' + x.bn + ' หน่วย ' + x.u + ')', src: 'gl:' + x.b + ':' + x.en, u: x.u };
+}
+function glossaryView() {
+  loading(true);
+  glLoad().then(function () { loading(false); glDraw(); }, function () { loading(false); toast('โหลดคลังศัพท์ไม่สำเร็จ'); });
+}
+function glDraw() {
+  var me = glMine(), units = {}, tabs = [['list', '📋 ค้นหา'], ['flash', '🃏 แฟลชการ์ด'], ['match', '⚡ จับคู่ศัพท์']];
+  GL.data.forEach(function (x) { if (GL.scope === 'all' || x.b === me) units[x.b + ':' + x.u] = (GL.scope === 'all' ? 'เล่ม' + x.bn + ' ' : '') + 'หน่วย ' + x.u; });
+  var nAll = GL.data.length, nMe = GL.data.filter(function (x) { return x.b === me; }).length;
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button>' +
+    '<div class="card" style="margin-top:10px"><h2 style="margin-top:0">📖 คลังศัพท์ภูมิศาสตร์ ไทย–อังกฤษ</h2><p class="small muted" style="margin-top:-6px">คัดจากศัพท์ในบทเรียน ข้อสอบ TGeo ใช้ศัพท์อังกฤษบ่อย • กด 🔊 ฟังเสียงอ่าน • คำที่ยังจำไม่ได้ส่งเข้า 🔁 คลังข้อที่ผิดอัตโนมัติ</p>' +
+    '<div class="gltabs">' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (GL.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="row" style="gap:8px;margin-top:8px"><select id="glS" style="width:auto"><option value="me"' + (GL.scope === 'me' ? ' selected' : '') + '>เล่มนี้ (' + nMe + ' คำ)</option>' + (nAll > nMe ? '<option value="all"' + (GL.scope === 'all' ? ' selected' : '') + '>ทั้ง 3 เล่ม (' + nAll + ' คำ)</option>' : '') + '</select>' +
+    '<select id="glU" style="width:auto;flex:1"><option value="">ทุกหน่วย</option>' + Object.keys(units).map(function (k) { return '<option value="' + esc(k) + '"' + (GL.unit === k ? ' selected' : '') + '>' + esc(units[k]) + '</option>'; }).join('') + '</select></div></div><div id="glBody"></div>');
+  $('#bBack').onclick = goHome;
+  $$('[data-tab]').forEach(function (b) { b.onclick = function () { GL.tab = b.dataset.tab; glDraw(); }; });
+  $('#glS').onchange = function () { GL.scope = this.value; GL.unit = ''; glDraw(); };
+  $('#glU').onchange = function () { GL.unit = this.value; glDraw(); };
+  ({ list: glList, flash: glFlash, match: glMatch })[GL.tab]();
+}
+function glList() {
+  var box = $('#glBody');
+  box.innerHTML = '<div class="card"><input id="glQ" placeholder="🔍 พิมพ์คำไทยหรืออังกฤษ เช่น ภูเขาไฟ, delta" value="' + esc(GL.q) + '"><div id="glRes" style="margin-top:8px"></div></div>';
+  var draw = function () {
+    var L = glPool(true), lim = 80;
+    $('#glRes').innerHTML = '<div class="small muted">พบ ' + L.length + ' คำ' + (L.length > lim ? ' (แสดง ' + lim + ' คำแรก พิมพ์ค้นหาให้แคบลง)' : '') + '</div>' +
+      L.slice(0, lim).map(function (x, i) { return '<div class="glrow"><div class="grow"><b>' + esc(x.th) + '</b><div class="glen">' + esc(x.en) + '</div></div><span class="pill">' + (GL.scope === 'all' ? esc(x.bn) + ' ' : '') + esc(x.u) + '</span><button class="btn-ghost btn-sm" data-say="' + i + '" aria-label="ฟังเสียง">🔊</button></div>'; }).join('');
+    $$('[data-say]').forEach(function (b) { b.onclick = function () { glSay(L[+b.dataset.say].en); }; });
+  };
+  $('#glQ').oninput = function () { GL.q = this.value; draw(); };
+  draw();
+}
+function glFlash() {
+  var deck = shuffle(glPool().slice()).slice(0, 30), i = 0, flipped = false, known = 0, miss = [];
+  var box = $('#glBody');
+  var draw = function () {
+    if (!deck.length) { box.innerHTML = '<div class="card muted">ไม่มีคำในตัวกรองนี้</div>'; return; }
+    if (i >= deck.length) {
+      box.innerHTML = '<div class="card center"><div style="font-size:48px">' + (miss.length ? '💪' : '🏆') + '</div><h2>ครบ ' + deck.length + ' ใบ</h2><p class="mitr" style="font-size:20px">จำได้ ' + known + ' • ยังไม่จำ ' + miss.length + '</p>' +
+        (miss.length ? '<p class="small muted">คำที่ยังไม่จำส่งเข้า 🔁 คลังข้อที่ผิดแล้ว ระบบจะถามซ้ำตามรอบ 1-3-7 วัน</p><div class="lgloss" style="justify-content:center">' + miss.map(function (x) { return '<span><b>' + esc(x.en) + '</b> = ' + esc(x.th) + '</span>'; }).join('') + '</div>' : '') +
+        '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="glAgain">สับไพ่ใหม่</button></div></div>';
+      if (!miss.length) cheer('win');
+      $('#glAgain').onclick = glFlash; return;
+    }
+    var x = deck[i], f = GL.front === 'en';
+    box.innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><span class="small muted">ใบที่ ' + (i + 1) + '/' + deck.length + '</span><button class="btn-ghost btn-sm" id="glFront">ด้านหน้า: ' + (f ? '🇬🇧 อังกฤษ' : '🇹🇭 ไทย') + ' ⇄</button></div>' +
+      '<button class="flash' + (flipped ? ' flip' : '') + '" id="glCard"><span class="fside">' + esc(f ? x.en : x.th) + '</span>' + (flipped ? '<span class="bside">' + esc(f ? x.th : x.en) + '</span><span class="small muted">เล่ม' + esc(x.bn) + ' หน่วย ' + esc(x.u) + '</span>' : '<span class="small muted">แตะเพื่อพลิกการ์ด</span>') + '</button>' +
+      '<div class="row" style="justify-content:center;gap:8px"><button class="btn-ghost btn-sm" id="glSay">🔊 ฟังเสียง</button>' + (flipped ? '<button class="btn-ghost" id="glNo">❌ ยังไม่จำ</button><button class="btn" id="glYes">✅ จำได้</button>' : '') + '</div></div>';
+    $('#glCard').onclick = function () { flipped = !flipped; sfx('tap'); draw(); };
+    $('#glSay').onclick = function () { glSay(x.en); };
+    $('#glFront').onclick = function () { GL.front = f ? 'th' : 'en'; flipped = false; draw(); };
+    if ($('#glYes')) $('#glYes').onclick = function () { known++; sfx('ok'); i++; flipped = false; draw(); };
+    if ($('#glNo')) $('#glNo').onclick = function () { miss.push(x); bankMark(glMCQ(x), false); sfx('bad'); i++; flipped = false; draw(); };
+  };
+  draw();
+}
+function glMatch() {
+  var pool = shuffle(glPool().slice()), rounds = 3, per = 6, r = 0, err = 0, t0 = 0, tick = null, sel = null, left = [], box = $('#glBody');
+  var bestKey = 'tgeo_glbest_' + GL.scope + '_' + (GL.unit || 'all');
+  if (pool.length < per) { box.innerHTML = '<div class="card muted">มีคำน้อยกว่า ' + per + ' คำในตัวกรองนี้ เลือกหน่วยอื่นหรือ "ทุกหน่วย"</div>'; return; }
+  rounds = Math.min(rounds, Math.floor(pool.length / per));
+  var start = function () {
+    var best = +load(bestKey) || 0;
+    box.innerHTML = '<div class="card center"><div style="font-size:46px">⚡</div><h2>จับคู่ศัพท์ไทย–อังกฤษ</h2><p>' + rounds + ' รอบ รอบละ ' + per + ' คู่ จับเวลา • จับคู่ผิดคำนั้นจะเข้าคลังข้อที่ผิด</p>' + (best ? '<p class="mitr">🏅 สถิติ ' + best.toFixed(1) + ' วินาที</p>' : '') + '<button class="btn" id="glGo">เริ่ม ▶</button></div>';
+    $('#glGo').onclick = function () { r = 0; err = 0; t0 = Date.now(); tick = setInterval(function () { var e = $('#glT'); if (e) e.textContent = ((Date.now() - t0) / 1000).toFixed(1); else clearInterval(tick); }, 100); round(); };
+  };
+  var round = function () {
+    var set = pool.slice(r * per, r * per + per); left = set.slice(); sel = null;
+    var ens = shuffle(set.map(function (x, i) { return i; })), ths = shuffle(set.map(function (x, i) { return i; }));
+    var draw = function () {
+      box.innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><b class="mitr">รอบ ' + (r + 1) + '/' + rounds + '</b><span class="mitr" style="font-size:22px">⏱️ <span id="glT">' + ((Date.now() - t0) / 1000).toFixed(1) + '</span></span><span class="small">ผิด ' + err + '</span></div>' +
+        '<div class="glgrid"><div>' + ens.map(function (i) { var x = set[i]; return left.indexOf(x) < 0 ? '<div class="glm done"></div>' : '<button class="glm en' + (sel === i ? ' sel' : '') + '" data-e="' + i + '">' + esc(x.en) + '</button>'; }).join('') + '</div>' +
+        '<div>' + ths.map(function (i) { var x = set[i]; return left.indexOf(x) < 0 ? '<div class="glm done"></div>' : '<button class="glm th" data-t="' + i + '">' + esc(x.th) + '</button>'; }).join('') + '</div></div><p class="small muted center">แตะคำอังกฤษ แล้วแตะคำไทยที่ตรงกัน</p></div>';
+      $$('[data-e]').forEach(function (b) { b.onclick = function () { sel = +b.dataset.e; sfx('tap'); draw(); }; });
+      $$('[data-t]').forEach(function (b) { b.onclick = function () {
+        if (sel === null) return toast('แตะคำอังกฤษทางซ้ายก่อน');
+        var t = +b.dataset.t;
+        if (t === sel) { left.splice(left.indexOf(set[t]), 1); sel = null; sfx('ok'); if (!left.length) { r++; if (r >= rounds) return finish(); return round(); } draw(); }
+        else { err++; sfx('bad'); bankMark(glMCQ(set[sel]), false); b.classList.add('no'); setTimeout(draw, 350); }
+      }; });
+    };
+    draw();
+  };
+  var finish = function () {
+    clearInterval(tick); var sec = (Date.now() - t0) / 1000 + err * 2, best = +load(bestKey) || 0, rec = !best || sec < best;
+    if (rec) store(bestKey, String(sec));
+    box.innerHTML = '<div class="card center"><div style="font-size:52px">' + (rec ? '🏅' : '🏁') + '</div><h2>' + (rec ? 'สถิติใหม่!' : 'จบเกม') + '</h2><p class="mitr" style="font-size:22px">' + sec.toFixed(1) + ' วินาที</p><p class="small muted">(เวลาจริง + ผิด ' + err + ' ครั้ง × 2 วินาที)' + (best && !rec ? ' • สถิติ ' + best.toFixed(1) + ' วินาที' : '') + '</p><button class="btn" id="glAgain">เล่นอีกครั้ง</button></div>';
+    cheer('win'); $('#glAgain').onclick = glMatch;
+  };
+  start();
+}
+
+/* ---------- 🗺️ แผนที่ปริศนา ---------- */
+var MQ = { cat: '', n: 10 };
+var MQ_REG = { w: { vb: [-180, -84, 360, 168], full: 300, zero: 2500, grid: 30, nm: 'แผนที่โลก' }, s: { vb: [88, -28, 46, 40], full: 60, zero: 800, grid: 5, nm: 'เอเชียตะวันออกเฉียงใต้' }, t: { vb: [97, -20.7, 9.2, 15.4], full: 20, zero: 250, grid: 2, nm: 'ประเทศไทย' } };
+var MQ_CAT = [['phy', '🌋 ภูมิศาสตร์กายภาพโลก'], ['hum', '🏙️ ภูมิศาสตร์มนุษย์โลก'], ['sea', '🌏 อาเซียน'], ['th', '🇹🇭 ประเทศไทย'], ['mix', '🎲 ผสมทุกหมวด']];
+function mqLoad() {
+  if (MQ.map) return Promise.resolve();
+  var v = (window.TGEO_CONFIG || {}).version || '1';
+  return Promise.all([fetch('content/mapdata.json?v=' + v).then(function (r) { return r.json(); }), fetch('content/mapquiz.json?v=' + v).then(function (r) { return r.json(); })]).then(function (a) { MQ.map = a[0]; MQ.qs = a[1]; });
+}
+function mqKm(a, b, c, d) { var R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
+function mapQuizView() {
+  loading(true);
+  mqLoad().then(function () { loading(false); mqMenu(); }, function () { loading(false); toast('โหลดแผนที่ไม่สำเร็จ'); });
+}
+function mqMenu() {
+  if (!MQ.cat) MQ.cat = { phy: 'phy', hum: 'hum', tec: 'th' }[glMine()] || 'mix';
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card" style="margin-top:10px"><h2 style="margin-top:0">🗺️ แผนที่ปริศนา</h2><p class="muted" style="margin-top:-6px">ระบบบอกชื่อสถานที่ ให้แตะตำแหน่งบนแผนที่ ยิ่งใกล้ตำแหน่งจริงยิ่งได้คะแนนมาก (ข้อละ 100) ทักษะอ่านแผนที่ที่ข้อสอบ TGeo ชอบถาม</p>' +
+    '<div class="mqcats">' + MQ_CAT.map(function (c) { var n = MQ.qs.filter(function (q) { return c[0] === 'mix' || q.c === c[0]; }).length, best = load('tgeo_mq_' + c[0]); return '<button data-c="' + c[0] + '" class="' + (MQ.cat === c[0] ? 'on' : '') + '"><b>' + c[1] + '</b><small>' + n + ' สถานที่' + (best ? ' • 🏅 ' + best : '') + '</small></button>'; }).join('') + '</div>' +
+    '<button class="btn" id="mqGo" style="margin-top:12px;width:100%">เริ่ม 10 ข้อ ▶</button><p class="small muted" style="margin-top:10px">แผนที่: Natural Earth (สาธารณสมบัติ) • ใช้ได้ทั้งตอนออฟไลน์เมื่อเคยเปิดแล้ว</p></div>');
+  $('#bBack').onclick = goHome;
+  $$('[data-c]').forEach(function (b) { b.onclick = function () { MQ.cat = b.dataset.c; mqMenu(); }; });
+  $('#mqGo').onclick = mqStart;
+}
+function mqStart() {
+  var pool = MQ.qs.filter(function (q) { return MQ.cat === 'mix' || q.c === MQ.cat; });
+  MQ.round = shuffle(pool.slice()).slice(0, MQ.n); MQ.i = 0; MQ.total = 0; MQ.res = []; MQ.zoom = 1;
+  mqQ();
+}
+function mqSVG(reg, extra) {
+  var R = MQ_REG[reg], v = R.vb, d = reg === 'w' ? MQ.map.world : MQ.map.sea, g = '';
+  for (var x = Math.ceil(v[0] / R.grid) * R.grid; x <= v[0] + v[2]; x += R.grid) g += 'M' + x + ' ' + v[1] + 'V' + (v[1] + v[3]);
+  for (var y = Math.ceil(v[1] / R.grid) * R.grid; y <= v[1] + v[3]; y += R.grid) g += 'M' + v[0] + ' ' + y + 'H' + (v[0] + v[2]);
+  return '<svg id="mqMap" viewBox="' + v.join(' ') + '" preserveAspectRatio="xMidYMid meet" style="width:' + (MQ.zoom * 100) + '%"><rect x="' + v[0] + '" y="' + v[1] + '" width="' + v[2] + '" height="' + v[3] + '" fill="#cfe5f5"/>' +
+    '<path d="' + g + '" stroke="#9cc3df" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/>' + (Math.abs(v[1]) < 1e9 && v[1] < 0 && v[1] + v[3] > 0 ? '<path d="M' + v[0] + ' 0H' + (v[0] + v[2]) + '" stroke="#5b9bd0" stroke-dasharray="4 3" stroke-width="1" vector-effect="non-scaling-stroke"/>' : '') +
+    '<path d="' + d + '" fill="#efe6d2" stroke="#8b7d66" stroke-width="0.8" vector-effect="non-scaling-stroke" fill-rule="evenodd"/>' + (extra || '') + '</svg>';
+}
+function mqPin(x, y, color, reg, star) { var v = MQ_REG[reg].vb, r = v[2] / 70; return star ? '<g><circle cx="' + x + '" cy="' + y + '" r="' + r * 1.25 + '" fill="#16a34a" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="' + x + '" cy="' + y + '" r="' + r * 0.45 + '" fill="#fff"/></g>' : '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + color + '" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>'; }
+function mqQ() {
+  var q = MQ.round[MQ.i], R = MQ_REG[q.r];
+  render('<div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between"><b class="mitr">ข้อ ' + (MQ.i + 1) + '/' + MQ.round.length + ' • ' + R.nm + '</b><span class="pill">⭐ ' + MQ.total + '</span></div>' +
+    '<div class="mqask">📍 แตะตำแหน่ง: <b>' + esc(q.n) + '</b></div>' +
+    '<div class="mqwrap" id="mqWrap">' + mqSVG(q.r) + '</div>' +
+    '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="row" style="gap:6px"><button class="btn-ghost btn-sm" id="mqZo">－</button><button class="btn-ghost btn-sm" id="mqZi">＋ ซูม</button></div><button class="btn-ghost btn-sm" id="mqQuit">ออก</button></div><div id="mqRes"></div></div>');
+  var wrap = $('#mqWrap'), answered = false;
+  var setZoom = function (z) { var w = wrap.scrollWidth, cx = (wrap.scrollLeft + wrap.clientWidth / 2) / w, cy = (wrap.scrollTop + wrap.clientHeight / 2) / wrap.scrollHeight; MQ.zoom = z; $('#mqMap').style.width = (z * 100) + '%'; wrap.scrollLeft = cx * wrap.scrollWidth - wrap.clientWidth / 2; wrap.scrollTop = cy * wrap.scrollHeight - wrap.clientHeight / 2; };
+  $('#mqZi').onclick = function () { setZoom(Math.min(4, MQ.zoom + 1)); };
+  $('#mqZo').onclick = function () { setZoom(Math.max(1, MQ.zoom - 1)); };
+  $('#mqQuit').onclick = mqMenu;
+  $('#mqMap').addEventListener('click', function (ev) {
+    if (answered) return; answered = true;
+    var svg = $('#mqMap'), pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    var lon = p.x, lat = -p.y, km = mqKm(lat, lon, q.lat, q.lon), sc = Math.round(Math.max(0, Math.min(100, 100 * (1 - (km - R.full) / (R.zero - R.full)))));
+    MQ.total += sc; MQ.res.push({ q: q, km: km, sc: sc });
+    var line = '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + q.lon + '" y2="' + (-q.lat) + '" stroke="#334155" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>';
+    svg.insertAdjacentHTML('beforeend', line + mqPin(p.x, p.y, '#dc2626', q.r) + mqPin(q.lon, -q.lat, '', q.r, true));
+    sfx(sc >= 70 ? 'ok' : 'bad'); if (sc >= 90) cheer();
+    $('#mqRes').innerHTML = '<div class="fb ' + (sc >= 70 ? 'ok' : 'bad') + '" style="margin-top:8px"><b>' + (sc >= 90 ? '🎯 แม่นมาก!' : sc >= 70 ? '👍 ใกล้แล้ว' : sc > 0 ? '🤏 ยังห่างอยู่' : '😅 ไกลไป') + ' +' + sc + ' คะแนน</b> • ห่างจากตำแหน่งจริง ' + (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()) + ' กม.<br>' + esc(q.e) + (q.ref && q.ref !== '—' ? '<div class="small muted">📚 ' + esc(q.ref) + '</div>' : '') + '</div>' +
+      '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="mqNext">' + (MQ.i + 1 < MQ.round.length ? 'ข้อต่อไป ▶' : 'ดูผลรวม 🏁') + '</button></div>';
+    $('#mqNext').onclick = function () { MQ.i++; if (MQ.i < MQ.round.length) mqQ(); else mqEnd(); };
+    $('#mqNext').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+function mqEnd() {
+  var max = MQ.round.length * 100, key = 'tgeo_mq_' + MQ.cat, best = +load(key) || 0, rec = MQ.total > best;
+  if (rec) store(key, String(MQ.total));
+  render('<div class="card center"><div style="font-size:54px">' + (rec ? '🏅' : '🗺️') + '</div><h2>' + (rec ? 'สถิติใหม่!' : 'จบรอบ') + '</h2><p class="mitr" style="font-size:26px">' + MQ.total + ' / ' + max + '</p>' + (best && !rec ? '<p class="small muted">สถิติเดิม ' + best + '</p>' : '') +
+    '<div style="text-align:left;margin-top:10px">' + MQ.res.map(function (x) { return '<div class="glrow"><span class="grow">' + esc(x.q.n) + '</span><span class="small muted">' + (x.km < 10 ? x.km.toFixed(1) : Math.round(x.km).toLocaleString()) + ' กม.</span><b style="min-width:42px;text-align:right;color:' + (x.sc >= 70 ? 'var(--ok)' : 'var(--bad)') + '">' + x.sc + '</b></div>'; }).join('') + '</div>' +
+    '<div class="row" style="justify-content:center;margin-top:12px;gap:8px"><button class="btn-ghost" id="mqMenu">เลือกหมวด</button><button class="btn" id="mqAgain">เล่นอีกครั้ง</button></div></div>');
+  if (MQ.total >= max * 0.7) cheer('win');
+  $('#mqMenu').onclick = mqMenu; $('#mqAgain').onclick = mqStart;
+}
+
 var SFX = { ctx: null, last: 0, on: (function () { try { return localStorage.getItem('tgeo_sfx') !== '0'; } catch (e) { return true; } })() };
 function sfx(kind) {
   if (!SFX.on) return; var now = Date.now(); if (now - SFX.last < 120) return; SFX.last = now;
@@ -216,14 +401,16 @@ function goHome() {
     dailyCard() + '<div class="feats">' +
       '<button class="feat f1" id="bMk"><span class="fi">📝</span><b>สอบเสมือนจริง</b><small>ข้อสอบ TGeo จริง จับเวลา</small></button>' +
       '<button class="feat f2" id="bLv"><span class="fi">🎮</span><b>ติวสด</b><small>ใส่ PIN แข่งกับเพื่อนในห้อง</small></button>' +
-      '<button class="feat f3" id="bBk"><span class="fi">🔁</span><b>คลังข้อที่ผิด</b><small>' + (function () { var b = bankStats(); return b.due ? '<span class="due">' + b.due + ' ข้อถึงรอบทบทวน</span>' : b.total ? b.total + ' ข้อในคลัง' : 'ทบทวนข้อที่เคยพลาด'; })() + '</small></button></div>' +
+      '<button class="feat f3" id="bBk"><span class="fi">🔁</span><b>คลังข้อที่ผิด</b><small>' + (function () { var b = bankStats(); return b.due ? '<span class="due">' + b.due + ' ข้อถึงรอบทบทวน</span>' : b.total ? b.total + ' ข้อในคลัง' : 'ทบทวนข้อที่เคยพลาด'; })() + '</small></button>' +
+      '<button class="feat f4" id="bGl"><span class="fi">📖</span><b>คลังศัพท์ ไทย–อังกฤษ</b><small>ค้นหา • แฟลชการ์ด • จับคู่ศัพท์</small></button>' +
+      '<button class="feat f5" id="bMq"><span class="fi">🗺️</span><b>แผนที่ปริศนา</b><small>แตะตำแหน่งบนแผนที่ ยิ่งใกล้ยิ่งได้คะแนน</small></button></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:64px;height:64px"><b style="width:50px;height:50px;font-size:15px">Lv.' + g.level + '</b></div><div class="grow"><div class="row" style="gap:6px 10px"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b><span class="pill">🔥 ' + g.streak + ' วันต่อเนื่อง</span></div><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
       '<details class="bdg"><summary><span class="grow">🏅 ป้ายรางวัล <b>' + g.badges.length + '/' + BADGES.length + '</b> <span class="got1">' + BADGES.filter(function (b) { return g.got[b[0]]; }).map(function (b) { return b[1]; }).join('') + '</span></span><span class="chev" aria-hidden="true">▾</span></summary>' +
       '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '"><span>' + b[1] + '</span><b>' + esc(b[2]) + '</b><small>' + esc(b[3]) + '</small></div>'; }).join('') + '</div></details>' +
       '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind();
+  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind();
 }
 
 /* ---------------- unit map ---------------- */
