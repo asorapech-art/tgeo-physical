@@ -12,7 +12,23 @@ function loading(on) { $('#load').classList.toggle('hide', !on); }
 function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-function cheer() { var d = document.createElement('div'); d.className = 'cheer'; d.textContent = ['🎉', '⭐', '👍', '🌋', '💎'][Math.floor(Math.random() * 5)]; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 900); }
+/* ---------- เอฟเฟกต์เสียง (Web Audio ไม่ต้องโหลดไฟล์) ---------- */
+var SFX = { ctx: null, last: 0, on: (function () { try { return localStorage.getItem('tgeo_sfx') !== '0'; } catch (e) { return true; } })() };
+function sfx(kind) {
+  if (!SFX.on) return; var now = Date.now(); if (now - SFX.last < 120) return; SFX.last = now;
+  try {
+    var C = SFX.ctx = SFX.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (C.state === 'suspended') C.resume();
+    var t0 = C.currentTime + 0.01, g = C.createGain(); g.connect(C.destination);
+    var tone = function (f, st, d, type, vol, f2) { var o = C.createOscillator(), gg = C.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0 + st); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + st + d);
+      gg.gain.setValueAtTime(0.0001, t0 + st); gg.gain.exponentialRampToValueAtTime(vol || 0.22, t0 + st + 0.015); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + st + d); o.connect(gg); gg.connect(g); o.start(t0 + st); o.stop(t0 + st + d + 0.02); };
+    if (kind === 'ok') { tone(784, 0, 0.12, 'sine', 0.22); tone(1175, 0.09, 0.2, 'sine', 0.2); }
+    else if (kind === 'bad') { tone(311, 0, 0.16, 'triangle', 0.22, 247); tone(233, 0.14, 0.26, 'triangle', 0.2, 175); }
+    else if (kind === 'win') { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.1, 0.22, 'sine', 0.2); }); tone(1319, 0.42, 0.45, 'sine', 0.16); }
+    else if (kind === 'tap') tone(660, 0, 0.05, 'sine', 0.08);
+  } catch (e) {}
+}
+function sfxToggle() { SFX.on = !SFX.on; try { localStorage.setItem('tgeo_sfx', SFX.on ? '1' : '0'); } catch (e) {} if (SFX.on) sfx('ok'); $$('.sfxbtn').forEach(function (b) { b.textContent = SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; }); }
+function cheer(kind) { sfx(kind || 'ok'); var d = document.createElement('div'); d.className = 'cheer'; d.textContent = ['🎉', '⭐', '👍', '🌋', '💎'][Math.floor(Math.random() * 5)]; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 900); }
 function fileOf(code) { return 'content/' + String(code).replace('.', '-') + '.json'; }
 
 /* ---------------- API ---------------- */
@@ -204,7 +220,7 @@ function goHome() {
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:64px;height:64px"><b style="width:50px;height:50px;font-size:15px">Lv.' + g.level + '</b></div><div class="grow"><div class="row" style="gap:6px 10px"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b><span class="pill">🔥 ' + g.streak + ' วันต่อเนื่อง</span></div><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
       '<details class="bdg"><summary><span class="grow">🏅 ป้ายรางวัล <b>' + g.badges.length + '/' + BADGES.length + '</b> <span class="got1">' + BADGES.filter(function (b) { return g.got[b[0]]; }).map(function (b) { return b[1]; }).join('') + '</span></span><span class="chev" aria-hidden="true">▾</span></summary>' +
       '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '"><span>' + b[1] + '</span><b>' + esc(b[2]) + '</b><small>' + esc(b[3]) + '</small></div>'; }).join('') + '</div></details>' +
-      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button>' + pwaButtons() + '</div></div>' +
+      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
   dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind();
@@ -302,10 +318,11 @@ function W(w, p, i) {
         figHTML(u, w.fig, { inner: w.pts.map(function (pt, j) { return '<button class="hs" style="left:' + pt[0] + '%;top:' + pt[1] + '%" data-j="' + j + '" aria-label="' + esc(pt[2]) + '">' + (j + 1) + '</button>'; }).join('') }) +
         '<div class="hsinfo"><span class="muted">แตะจุดตัวเลขบนภาพ (ดูแล้ว <b class="cnt">0</b>/' + w.pts.length + ')</span></div></div>';
     case 'label':
-      return '<div class="w" data-w="label" data-k="' + k + '"><span class="wtag">🏷️ ' + esc(w.title || 'ติดป้ายชื่อให้ถูกตำแหน่ง') + '</span><div class="small muted">แตะป้ายด้านล่าง แล้วแตะช่องบนภาพที่ต้องการวาง (คอมพิวเตอร์ลากวางได้)</div>' +
+      return '<div class="w" data-w="label" data-k="' + k + '"><span class="wtag">🏷️ ' + esc(w.title || 'ติดป้ายชื่อให้ถูกตำแหน่ง') + '</span>' +
+        '<div class="lmodes"><button data-m="th" class="on">🇹🇭 ป้ายไทย</button>' + (lblHasEN(w) ? '<button data-m="en">🇬🇧 English</button><button data-m="mix">🔀 ไทย+อังกฤษ</button>' : '') + '<button data-m="type">✍️ พิมพ์ตอบ</button><label class="ltimer"><input type="checkbox" data-timer> ⏱️ จับเวลา</label></div>' +
+        '<div class="small muted lhelp"></div>' +
         figHTML(u, w.fig, { inner: w.zones.map(function (z, j) { return '<button class="zone" data-j="' + j + '" style="left:' + z[0] + '%;top:' + z[1] + '%;width:' + z[2] + '%;height:' + z[3] + '%">?</button>'; }).join('') }) +
-        '<div class="chips">' + shuffle(w.zones.map(function (z) { return z[4]; }).concat(w.extra || [])).map(function (t) { return '<button class="chip" draggable="true" data-t="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
-        '<div class="row"><button class="btn btn-sm" data-act="check">ตรวจคำตอบ</button><button class="btn-ghost btn-sm" data-act="reset">เริ่มใหม่</button><button class="btn-ghost btn-sm" data-act="show">ดูเฉลย</button></div><div class="fb hide"></div></div>';
+        '<div class="lpanel"></div><div class="row"><button class="btn btn-sm" data-act="check">ตรวจคำตอบ</button><button class="btn-ghost btn-sm" data-act="reset">เริ่มใหม่</button><button class="btn-ghost btn-sm" data-act="show">ดูเฉลย</button><span class="ltime mitr"></span></div><div class="fb hide"></div></div>';
     case 'compare':
       var a = u.figures[w.a], b = u.figures[w.b];
       return '<div class="w" data-w="compare"><span class="wtag">↔️ ' + esc(w.title || 'เลื่อนเทียบภาพ') + '</span><div class="fig cmp"><img src="' + esc(b.src) + '" alt="' + esc(b.caption) + '"><div class="top" style="width:50%"><img src="' + esc(a.src) + '" alt="' + esc(a.caption) + '"></div></div>' +
@@ -350,23 +367,85 @@ function hydrate() {
 function answer(p, i, ci) {
   var k = p + '_' + i; if (LES.ans[k] !== undefined) return; LES.ans[k] = ci;
   var w = LES.L.pages[p].w[i]; $('#w' + i).innerHTML = W(w, p, i); hydrate();
-  if (ci === w.a) cheer(); refreshNav();
+  if (ci === w.a) cheer(); else sfx('bad'); refreshNav();
   if (!LES.teacher) bankMark({ q: w.q, c: w.c, a: w.a, e: w.e, src: (w.tag || '').indexOf('ข้อสอบจริง') >= 0 ? w.tag.replace('📝 ข้อสอบจริง ', '') : '', u: LES.u.code }, ci === w.a);
 }
+/* ---------- ติดป้ายบนภาพ: ไทย / English / ไทย+อังกฤษ / พิมพ์ตอบ + จับเวลา ---------- */
+var LBL_EN = {
+  'บรรยากาศภาค': ['Atmosphere'], 'ชีวภาค': ['Biosphere'], 'หิมะภาค': ['Cryosphere'], 'อุทกภาค': ['Hydrosphere'], 'ธรณีภาค': ['Lithosphere'], 'สภาพแวดล้อมทางกายภาพ': ['Physical environment'],
+  'แก่นโลกชั้นใน': ['Inner core'], 'แก่นโลกชั้นนอก': ['Outer core'], 'เนื้อโลก': ['Mantle'], 'เปลือกโลก': ['Crust'], 'ฐานธรณีภาค': ['Asthenosphere'],
+  'หินตะกอน': ['Sedimentary rock', 'sedimentary'], 'ตะกอน': ['Sediment', 'sediments'], 'หินแปร': ['Metamorphic rock', 'metamorphic'], 'หินอัคนี': ['Igneous rock', 'igneous'], 'หินหนืด': ['Magma'],
+  'ผารอยเลื่อน': ['Fault scarp', 'scarp'], 'จุดเหนือศูนย์': ['Epicenter', 'epicentre'], 'ศูนย์เกิด': ['Focus', 'hypocenter', 'hypocentre'], 'รอยเลื่อน': ['Fault', 'fault line'], 'หน้าคลื่น': ['Wave front', 'wavefront', 'seismic wave'], 'แนวโมโฮ': ['Moho', 'mohorovicic discontinuity'],
+  'ไหล่ทวีป': ['Continental shelf'], 'ลาดทวีป': ['Continental slope'], 'ลาดตีนทวีป': ['Continental rise'], 'ที่ราบก้นสมุทร': ['Abyssal plain'], 'สันกลางสมุทร': ['Mid-ocean ridge', 'oceanic ridge'], 'ร่องลึก': ['Trench', 'ocean trench'], 'ชะวากทะเล': ['Estuary'],
+  'ฮอร์น': ['Horn'], 'อารีต': ['Arête', 'arete'], 'เซิร์ก': ['Cirque', 'corrie'], 'มอเรนกลาง': ['Medial moraine'], 'ธารน้ำแข็งหุบเขา': ['Valley glacier', 'alpine glacier'], 'มอเรนข้าง': ['Lateral moraine'], 'เอสเกอร์': ['Esker'],
+  'ชั้นอินทรีย์ O': ['O horizon', 'o', 'organic'], 'ดินบน A': ['A horizon', 'a', 'topsoil'], 'ชั้นชะล้าง E': ['E horizon', 'e', 'eluviation'], 'ชั้นสะสม B': ['B horizon', 'b', 'subsoil', 'illuviation'], 'วัตถุต้นกำเนิด C': ['C horizon', 'c', 'parent material'], 'หินฐาน R': ['R horizon', 'r', 'bedrock'], 'ชั้นน้ำบาดาล': ['Aquifer']
+};
+function lblHasEN(w) { return w.zones.every(function (z) { return LBL_EN[z[4]]; }); }
+function lblNorm(t) { return String(t || '').toLowerCase().replace(/[\s\-–_.()'’]/g, '').replace(/â/g, 'a').replace(/ê/g, 'e'); }
 function labelWidget(el, w) {
-  var placed = {}, sel = null;
-  var zones = $$('.zone', el), chips = $$('.chip', el), fb = $('.fb', el);
-  var paint = function () { zones.forEach(function (z, j) { z.textContent = placed[j] || '?'; z.classList.toggle('filled', !!placed[j]); z.classList.remove('ok', 'no'); });
-    var used = {}; Object.keys(placed).forEach(function (j) { used[placed[j]] = (used[placed[j]] || 0) + 1; }); chips.forEach(function (c) { c.classList.toggle('used', !!used[c.dataset.t]); c.classList.toggle('sel', c === sel); }); };
-  var put = function (j, t) { Object.keys(placed).forEach(function (x) { if (placed[x] === t) delete placed[x]; }); placed[j] = t; sel = null; paint(); };
-  chips.forEach(function (c) { c.onclick = function () { sel = sel === c ? null : c; paint(); }; c.ondragstart = function (e) { e.dataTransfer.setData('text/plain', c.dataset.t); }; });
-  zones.forEach(function (z, j) { z.onclick = function () { if (sel) put(j, sel.dataset.t); else if (placed[j]) { delete placed[j]; paint(); } };
-    z.ondragover = function (e) { e.preventDefault(); }; z.ondrop = function (e) { e.preventDefault(); put(j, e.dataTransfer.getData('text/plain')); }; });
-  $('[data-act=check]', el).onclick = function () { var ok = 0; zones.forEach(function (z, j) { var good = placed[j] === w.zones[j][4]; if (good) ok++; z.classList.add(good ? 'ok' : 'no'); });
-    fb.classList.remove('hide', 'ok', 'bad'); fb.classList.add(ok === zones.length ? 'ok' : 'bad'); fb.innerHTML = (ok === zones.length ? '🎉 ถูกทั้งหมด! ' : 'ถูก ' + ok + '/' + zones.length + ' ช่อง ลองแก้ช่องสีแดง ') + esc(w.e || ''); if (ok === zones.length) cheer(); };
-  $('[data-act=reset]', el).onclick = function () { placed = {}; sel = null; paint(); fb.classList.add('hide'); };
-  $('[data-act=show]', el).onclick = function () { w.zones.forEach(function (z, j) { placed[j] = z[4]; }); paint(); zones.forEach(function (z) { z.classList.add('ok'); }); fb.classList.remove('hide'); fb.className = 'fb ok'; fb.innerHTML = '📌 เฉลย: ' + esc(w.e || ''); };
-  paint();
+  var mode = 'th', placed = {}, sel = null, t0 = 0, tick = null, done = false;
+  var zones = $$('.zone', el), fb = $('.fb', el), panel = $('.lpanel', el), help = $('.lhelp', el), timeEl = $('.ltime', el), timerOn = $('[data-timer]', el);
+  var items = w.zones.map(function (z, j) { return { id: String(j), th: z[4] }; }).concat((w.extra || []).map(function (t, i) { return { id: 'x' + i, th: t }; }));
+  var en = function (th) { return (LBL_EN[th] || [th])[0]; };
+  var text = function (it, m) { return m === 'en' ? en(it.th) : it.th; };
+  var chipMode = function (it, i) { return mode === 'mix' ? (i % 2 ? 'en' : 'th') : mode; };
+  var bestKey = 'tgeo_lbl_' + w.fig + '_' + (mode === 'mix' ? 'mix' : mode);
+  var fit = function (z) { z.style.fontSize = ''; z.style.whiteSpace = 'nowrap'; var fs = parseFloat(getComputedStyle(z).fontSize); while ((z.scrollWidth > z.clientWidth + 1) && fs > 8) { fs -= 1; z.style.fontSize = fs + 'px'; } if (z.scrollWidth > z.clientWidth + 1) { z.style.whiteSpace = 'normal'; } };
+  var startTimer = function () { if (!timerOn.checked || t0 || done) return; t0 = Date.now(); tick = setInterval(function () { timeEl.textContent = '⏱️ ' + ((Date.now() - t0) / 1000).toFixed(1) + ' วิ'; }, 100); };
+  var stopTimer = function () { clearInterval(tick); tick = null; };
+  var label = {}; // id -> displayed text for current mode
+  var drawPanel = function () {
+    bestKey = 'tgeo_lbl_' + w.fig + '_' + mode;
+    if (mode === 'type') {
+      help.textContent = 'ช่องบนภาพมีหมายเลข พิมพ์ชื่อลงในช่องตามหมายเลข ตอบเป็นภาษาไทยหรืออังกฤษก็ได้';
+      panel.innerHTML = '<div class="ltype">' + w.zones.map(function (z, j) { return '<label><b>' + (j + 1) + '</b><input data-in="' + j + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ชื่อช่องที่ ' + (j + 1) + '"></label>'; }).join('') + '</div>';
+      $$('[data-in]', panel).forEach(function (i) { i.oninput = function () { startTimer(); i.classList.remove('ok', 'no'); zones[+i.dataset.in].classList.remove('ok', 'no'); }; });
+    } else {
+      help.textContent = mode === 'en' ? 'Tap a label, then tap its box on the picture (drag & drop on computer).' : 'แตะป้ายด้านล่าง แล้วแตะช่องบนภาพที่ต้องการวาง (คอมพิวเตอร์ลากวางได้)';
+      label = {}; var list = shuffle(items.slice());
+      panel.innerHTML = '<div class="chips">' + list.map(function (it, i) { var m = chipMode(it, i); label[it.id] = text(it, m); return '<button class="chip' + (m === 'en' ? ' en' : '') + '" draggable="true" data-t="' + it.id + '">' + esc(label[it.id]) + '</button>'; }).join('') + '</div>';
+      $$('.chip', panel).forEach(function (c) { c.onclick = function () { startTimer(); sfx('tap'); sel = sel === c ? null : c; paint(); }; c.ondragstart = function (e) { startTimer(); e.dataTransfer.setData('text/plain', c.dataset.t); }; });
+    }
+    paint();
+  };
+  var paint = function () {
+    zones.forEach(function (z, j) { z.classList.remove('ok', 'no');
+      if (mode === 'type') { z.textContent = j + 1; z.classList.add('num'); z.classList.remove('filled'); z.style.fontSize = ''; return; }
+      z.classList.remove('num'); z.textContent = placed[j] !== undefined ? label[placed[j]] : '?'; z.classList.toggle('filled', placed[j] !== undefined); if (placed[j] !== undefined) fit(z); else { z.style.fontSize = ''; z.style.whiteSpace = 'nowrap'; } });
+    var used = {}; Object.keys(placed).forEach(function (j) { used[placed[j]] = 1; });
+    $$('.chip', panel).forEach(function (c) { c.classList.toggle('used', !!used[c.dataset.t]); c.classList.toggle('sel', c === sel); });
+  };
+  var put = function (j, id) { Object.keys(placed).forEach(function (x) { if (placed[x] === id) delete placed[x]; }); placed[j] = id; sel = null; sfx('tap'); paint(); };
+  zones.forEach(function (z, j) {
+    z.onclick = function () { if (mode === 'type') { var i = $('[data-in="' + j + '"]', panel); if (i) i.focus(); return; } if (sel) put(j, sel.dataset.t); else if (placed[j] !== undefined) { delete placed[j]; paint(); } };
+    z.ondragover = function (e) { e.preventDefault(); }; z.ondrop = function (e) { e.preventDefault(); if (mode !== 'type') put(j, e.dataTransfer.getData('text/plain')); };
+  });
+  var reset = function () { placed = {}; sel = null; done = false; stopTimer(); t0 = 0; timeEl.textContent = ''; fb.classList.add('hide'); drawPanel(); };
+  $$('.lmodes [data-m]', el).forEach(function (b) { b.onclick = function () { mode = b.dataset.m; $$('.lmodes [data-m]', el).forEach(function (x) { x.classList.toggle('on', x === b); }); reset(); }; });
+  timerOn.onchange = function () { reset(); if (timerOn.checked) { var best = load(bestKey); timeEl.textContent = best ? '🏅 สถิติ ' + (+best).toFixed(1) + ' วิ' : 'เริ่มจับเวลาเมื่อแตะป้ายแรก'; } };
+  var gloss = function () { return '<div class="lgloss">' + w.zones.map(function (z) { return '<span><b>' + esc(z[4]) + '</b> = ' + esc(en(z[4])) + '</span>'; }).join('') + '</div>'; };
+  $('[data-act=check]', el).onclick = function () {
+    var ok = 0;
+    if (mode === 'type') {
+      $$('[data-in]', panel).forEach(function (i) { var j = +i.dataset.in, th = w.zones[j][4], v = lblNorm(i.value), acc = [th].concat(LBL_EN[th] || []).map(lblNorm);
+        var good = v && acc.some(function (a) { return a === v || (a.length > 4 && v.length > 3 && (a.indexOf(v) === 0 || v.indexOf(a) === 0) && Math.abs(a.length - v.length) <= 4); });
+        if (good) ok++; i.classList.toggle('ok', !!good); i.classList.toggle('no', !good); zones[j].classList.add(good ? 'ok' : 'no'); });
+    } else zones.forEach(function (z, j) { var good = placed[j] === String(j); if (good) ok++; z.classList.add(good ? 'ok' : 'no'); });
+    var all = ok === zones.length;
+    fb.classList.remove('hide', 'ok', 'bad'); fb.classList.add(all ? 'ok' : 'bad');
+    var tmsg = '';
+    if (all && t0) { stopTimer(); var sec = (Date.now() - t0) / 1000, best = +load(bestKey) || 0; tmsg = ' ⏱️ ' + sec.toFixed(1) + ' วิ' + (!best || sec < best ? ' 🏅 สถิติใหม่!' : ' (สถิติ ' + best.toFixed(1) + ' วิ)'); if (!best || sec < best) store(bestKey, String(sec)); timeEl.textContent = '⏱️ ' + sec.toFixed(1) + ' วิ'; }
+    fb.innerHTML = (all ? '🎉 ถูกทั้งหมด!' + tmsg + ' ' : 'ถูก ' + ok + '/' + zones.length + ' ช่อง ลองแก้ช่องสีแดง ') + esc(w.e || '') + (all && lblHasEN(w) ? gloss() : '');
+    if (all) { done = true; cheer('win'); } else sfx('bad');
+  };
+  $('[data-act=reset]', el).onclick = reset;
+  $('[data-act=show]', el).onclick = function () {
+    stopTimer();
+    if (mode === 'type') $$('[data-in]', panel).forEach(function (i) { var th = w.zones[+i.dataset.in][4]; i.value = th + (LBL_EN[th] ? ' / ' + en(th) : ''); i.classList.add('ok'); });
+    else { if (!Object.keys(label).length) drawPanel(); w.zones.forEach(function (z, j) { placed[j] = String(j); }); paint(); }
+    zones.forEach(function (z) { z.classList.add('ok'); }); fb.className = 'fb ok'; fb.innerHTML = '📌 เฉลย: ' + esc(w.e || '') + (lblHasEN(w) ? gloss() : '');
+  };
+  drawPanel();
 }
 function orderWidget(el, w) {
   var cur = shuffle(w.items.map(function (_, j) { return j; }));
@@ -374,7 +453,7 @@ function orderWidget(el, w) {
   var box = $('.ord', el), fb = $('.fb', el);
   var draw = function (mark) { box.innerHTML = cur.map(function (j, pos) { return '<div class="it ' + (mark ? (j === pos ? 'ok' : 'no') : '') + '"><b class="mitr">' + (pos + 1) + '</b><span>' + esc(w.items[j]) + '</span><button data-m="' + pos + ',-1" aria-label="เลื่อนขึ้น" ' + (pos ? '' : 'disabled') + '>▲</button><button data-m="' + pos + ',1" aria-label="เลื่อนลง" ' + (pos < cur.length - 1 ? '' : 'disabled') + '>▼</button></div>'; }).join('');
     $$('[data-m]', box).forEach(function (b) { b.onclick = function () { var m = b.dataset.m.split(',').map(Number), a = m[0], c = a + m[1]; var t = cur[a]; cur[a] = cur[c]; cur[c] = t; draw(); fb.classList.add('hide'); }; }); };
-  $('[data-act=check]', el).onclick = function () { var ok = cur.every(function (j, pos) { return j === pos; }); draw(true); fb.className = 'fb ' + (ok ? 'ok' : 'bad'); fb.innerHTML = ok ? '🎉 เรียงถูกต้อง! ' + esc(w.e || '') : 'ยังไม่ถูก ช่องสีแดงอยู่ผิดตำแหน่ง ลองอีกครั้ง'; if (ok) cheer(); };
+  $('[data-act=check]', el).onclick = function () { var ok = cur.every(function (j, pos) { return j === pos; }); draw(true); fb.className = 'fb ' + (ok ? 'ok' : 'bad'); fb.innerHTML = ok ? '🎉 เรียงถูกต้อง! ' + esc(w.e || '') : 'ยังไม่ถูก ช่องสีแดงอยู่ผิดตำแหน่ง ลองอีกครั้ง'; if (ok) cheer(); else sfx('bad'); };
   $('[data-act=show]', el).onclick = function () { cur = w.items.map(function (_, j) { return j; }); draw(true); fb.className = 'fb ok'; fb.innerHTML = '📌 ' + esc(w.e || ''); };
   draw();
 }
@@ -400,6 +479,17 @@ function qFix(root) {
 }
 function qStrip(t) { return String(t || '').replace(/\s*\[\[img:[^\]]+\]\]/g, ''); }
 try { new MutationObserver(function () { qFix(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+(function () {
+  var act = 0; document.addEventListener('click', function () { act = Date.now(); }, true); document.addEventListener('change', function () { act = Date.now(); }, true);
+  try { new MutationObserver(function (ms) {
+    if (Date.now() - act > 700 || Date.now() - SFX.last < 400) return;
+    var ok = 0, bad = 0;
+    ms.forEach(function (m) { var list = m.type === 'attributes' ? [m.target] : Array.prototype.slice.call(m.addedNodes);
+      list.forEach(function (n) { if (!n.querySelectorAll) return; var all = [n].concat(Array.prototype.slice.call(n.querySelectorAll('.fb')));
+        all.forEach(function (x) { if (!x.classList || !x.classList.contains('fb') || x.classList.contains('hide') || !x.closest('.sim,[data-w]')) return; if (x.classList.contains('bad')) bad++; else if (x.classList.contains('ok')) ok++; }); }); });
+    if (ok + bad && ok + bad <= 3) sfx(bad ? 'bad' : 'ok');
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+})();
 var SIMS = {
   dmc: function (el) {
     var SC = {
@@ -847,7 +937,7 @@ function gSort() {
   var items = shuffle(GM.g.items); GM.total = items.length;
   var draw = function () { if (GM.i >= items.length) return gEnd(); var it = items[GM.i];
     $('#gm').innerHTML = '<div class="small muted">ข้อ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="gcard">' + esc(it[0]) + '</div><div class="gbin">' + GM.g.cats.map(function (c, j) { return '<button data-j="' + j + '">' + esc(c) + '</button>'; }).join('') + '</div><div id="gf"></div>';
-    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = Number(b.dataset.j) === it[1]; if (ok) { GM.ok++; cheer(); } $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
+    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = Number(b.dataset.j) === it[1]; if (ok) { GM.ok++; cheer(); } else sfx('bad'); $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
       $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ถูกต้อง' : '✘ ที่ถูกคือ “' + esc(GM.g.cats[it[1]]) + '”') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
   draw();
 }
@@ -855,7 +945,7 @@ function gTF() {
   var items = shuffle(GM.g.items); GM.total = items.length;
   var draw = function () { if (GM.i >= items.length) return gEnd(); var it = items[GM.i];
     $('#gm').innerHTML = '<div class="small muted">ข้อ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="gcard">' + esc(it[0]) + '</div><div class="gbin"><button data-v="1">✔ ถูก</button><button data-v="0">✘ ผิด</button></div><div id="gf"></div>';
-    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = (b.dataset.v === '1') === it[1]; if (ok) { GM.ok++; cheer(); } $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
+    $$('#gm .gbin button').forEach(function (b) { b.onclick = function () { var ok = (b.dataset.v === '1') === it[1]; if (ok) { GM.ok++; cheer(); } else sfx('bad'); $$('#gm .gbin button').forEach(function (x) { x.disabled = true; });
       $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ถูกต้อง' : '✘ ข้อความนี้ ' + (it[1] ? 'ถูก' : 'ผิด')) + (it[2] ? ' — ' + esc(it[2]) : '') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
   draw();
 }
@@ -863,7 +953,7 @@ function gMatch() {
   var P = GM.g.pairs, L = shuffle(P.map(function (_, i) { return i; })), R = shuffle(P.map(function (_, i) { return i; })), sel = null, done = {}, err = 0; GM.total = P.length;
   var draw = function () { $('#gm').innerHTML = '<div class="small muted">แตะคำซ้าย แล้วแตะความหมายขวาที่คู่กัน • ผิด ' + err + ' ครั้ง</div><div class="mgrid"><div>' + L.map(function (i) { return '<button style="width:100%;margin:4px 0" class="' + (done[i] ? 'done' : sel === i ? 'sel' : '') + '" data-l="' + i + '">' + esc(P[i][0]) + '</button>'; }).join('') + '</div><div>' + R.map(function (i) { return '<button style="width:100%;margin:4px 0" class="' + (done[i] ? 'done' : '') + '" data-r="' + i + '">' + esc(P[i][1]) + '</button>'; }).join('') + '</div></div>';
     $$('[data-l]').forEach(function (b) { b.onclick = function () { sel = Number(b.dataset.l); draw(); }; });
-    $$('[data-r]').forEach(function (b) { b.onclick = function () { if (sel === null) return toast('แตะคำทางซ้ายก่อน'); var r = Number(b.dataset.r); if (r === sel) { done[r] = 1; sel = null; cheer(); if (Object.keys(done).length === P.length) { GM.ok = Math.max(0, P.length - err); return gEnd(); } } else { err++; b.classList.add('err'); setTimeout(draw, 350); return; } draw(); }; }); };
+    $$('[data-r]').forEach(function (b) { b.onclick = function () { if (sel === null) return toast('แตะคำทางซ้ายก่อน'); var r = Number(b.dataset.r); if (r === sel) { done[r] = 1; sel = null; cheer(); if (Object.keys(done).length === P.length) { GM.ok = Math.max(0, P.length - err); return gEnd(); } } else { err++; sfx('bad'); b.classList.add('err'); setTimeout(draw, 350); return; } draw(); }; }); };
   draw();
 }
 function gRock() {
@@ -872,7 +962,7 @@ function gRock() {
     var opts = shuffle([it[1]].concat(shuffle(GM.g.names.filter(function (n) { return n !== it[1]; })).slice(0, 3)));
     $('#gm').innerHTML = '<div class="small muted">ภาพที่ ' + (GM.i + 1) + '/' + items.length + ' • ถูก ' + GM.ok + '</div><div class="rockimg"><div class="fig"><img src="' + esc(f.src) + '" alt="ภาพหิน"></div><figcaption>ที่มา: ' + esc(f.credit) + '</figcaption></div><div class="q">หินในภาพคือหินอะไร</div>' +
       opts.map(function (o) { return '<button class="opt" data-o="' + esc(o) + '"><b>🪨</b><span>' + esc(o) + '</span></button>'; }).join('') + '<div id="gf"></div>';
-    $$('[data-o]').forEach(function (b) { b.onclick = function () { var ok = b.dataset.o === it[1]; if (ok) { GM.ok++; cheer(); } $$('[data-o]').forEach(function (x) { x.disabled = true; x.classList.add(x.dataset.o === it[1] ? 'right' : x === b ? 'wrong' : 'dim'); });
+    $$('[data-o]').forEach(function (b) { b.onclick = function () { var ok = b.dataset.o === it[1]; if (ok) { GM.ok++; cheer(); } else sfx('bad'); $$('[data-o]').forEach(function (x) { x.disabled = true; x.classList.add(x.dataset.o === it[1] ? 'right' : x === b ? 'wrong' : 'dim'); });
       $('#gf').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✔ ' : '✘ ที่ถูกคือ ' + esc(it[1]) + ' — ') + esc(it[2] || '') + '</div><button class="btn" style="margin-top:8px" id="gn">ต่อไป ▶</button>'; $('#gn').onclick = function () { GM.i++; draw(); }; }; }); };
   draw();
 }
@@ -881,7 +971,7 @@ function gEnd() {
   var p = up(u.code); p.steps = p.steps || {}; var rec = p.steps[st] || { best: 0, n: 0 }; rec.best = Math.max(rec.best || 0, pct); rec.n = (rec.n || 0) + 1; if (GM.rock) rec.rock = 1; p.steps[st] = rec; PROG.units = PROG.units || {}; PROG.units[u.code] = p;
   var rock = !!GM.rock; call('step', { unit: u.code, step: st, percent: pct, title: GM.g.title, rock: rock, game: game() }).then(function (r) { PROG = r.progress; });
   $('#gm').innerHTML = '<div class="center"><div class="score">' + pct + '%</div><p>' + (pass ? '🎉 ผ่านด่านนี้แล้ว ไปทำแบบฝึกหัดต่อได้' : 'ยังไม่ถึง ' + CFG.gamePass + '% ลองเล่นอีกครั้งนะ') + '</p><div class="row" style="justify-content:center"><button class="btn-ghost" id="gr">🔄 เล่นอีกครั้ง</button>' + (pass ? '<button class="btn" id="gx">✍️ ไปแบบฝึกหัด</button>' : '') + '</div></div>';
-  if (pass) cheer();
+  if (pass) cheer('win'); else sfx('bad');
   $('#gr').onclick = function () { gameView(u, li); };
   if ($('#gx')) $('#gx').onclick = function () { quizView(u, 'L' + (li + 1) + 'E'); };
 }
@@ -941,7 +1031,7 @@ function quizResult(r, items) {
     return '<div class="w"><div class="q">' + (i + 1) + '. ' + esc(q.q) + (q.src ? ' <span class="pill">' + esc(q.src) + '</span>' : '') + '</div>' + q.c.map(function (c, ci) { return '<div class="opt ' + (ci === q.a ? 'right' : ci === ch ? 'wrong' : 'dim') + '"><b>' + (q.abcd ? 'ABCD' : L)[ci] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (q.e ? '<div class="fb ' + (ch === q.a ? 'ok' : 'bad') + '">' + esc(q.e).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('');
   render('<div class="card">' + head + '<div class="row" style="justify-content:center">' + (r.passed && /E$/.test(st) ? '<button class="btn" id="bGo">ไปต่อ ▶</button>' : '') + (st !== 'pre' ? '<button class="btn-ghost" id="bAgain">🔄 ทำอีกครั้ง</button>' : '') + (r.newCert ? '<button class="btn-earth" id="bC">🏅 ดูเกียรติบัตร</button>' : '') + '<button class="btn-ghost" id="bMap">แผนที่หน่วย</button></div></div>' +
     '<div class="card"><h3>เฉลยและคำอธิบาย</h3>' + rev + '</div>');
-  if (r.passed && st !== 'post' && st !== 'pre') cheer();
+  if (r.passed && st !== 'post' && st !== 'pre') cheer('win'); else if (r.passed) sfx('win');
   $('#bMap').onclick = function () { openUnit(u.code); };
   if ($('#bAgain')) $('#bAgain').onclick = function () { quizView(u, st); };
   if ($('#bC')) $('#bC').onclick = function () { certView(r.newCert); };
@@ -1051,7 +1141,7 @@ function mockEnd(timeout) {
     '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="mkAgain">🔄 สอบชุดใหม่</button><button class="btn-ghost" id="mkHome">หน้าหลัก</button></div></div>' +
     '<div class="card"><h3>📊 คะแนนรายหน่วย</h3>' + rows + '</div>' +
     '<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">เฉลยและคำอธิบาย</h3><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mkWrong" style="width:auto"> เฉพาะข้อที่ผิด</label></div>' + rev + '</div>');
-  if (pct >= 70) cheer();
+  if (pct >= 70) cheer('win');
   $('#mkAgain').onclick = mockMenu; $('#mkHome').onclick = goHome;
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
   $('#mkWrong').onchange = function () { var on = this.checked; $$('[data-ok]').forEach(function (w) { w.style.display = on && w.dataset.ok === '1' ? 'none' : ''; }); };
@@ -1140,7 +1230,7 @@ function bankCard() {
   $$('[data-bk]').forEach(function (btn) { btn.onclick = function () {
     var ci = +btn.dataset.bk, ok = ci === a;
     $$('[data-bk]').forEach(function (x, j) { x.disabled = true; x.classList.add(j === a ? 'right' : j === ci ? 'wrong' : 'dim'); });
-    bankMark({ q: it.q, c: it.c, a: it.a, e: it.e, src: it.src, u: it.u }, ok); dailyTick(); BR.n++; if (ok) { BR.ok++; cheer(); }
+    bankMark({ q: it.q, c: it.c, a: it.a, e: it.e, src: it.src, u: it.u }, ok); dailyTick(); BR.n++; if (ok) { BR.ok++; cheer(); } else sfx('bad');
     var left = bankGet().items[k];
     $('#bkFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '">' + (ok ? (left ? '✔ ถูกต้อง! จะกลับมาให้ทวนอีกใน ' + Math.round(GAP[left.st] / DAY) + ' วัน' : '✔ ถูกต้อง 3 รอบติด — พิชิตข้อนี้แล้ว 🏆') : '✘ คำตอบคือ ' + L[a] + ' “' + esc(c[a]) + '” — กลับมาทวนอีกครั้งในรอบนี้') + (it.e ? '<br>' + esc(it.e).replace(/\n/g, '<br>') : '') + '</div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="bkNext">' + (BR.i + 1 < BR.keys.length ? 'ข้อต่อไป ▶' : 'สรุปผล') + '</button></div>';
     if (!ok && BR.keys.length < 30) BR.keys.push(k);
@@ -1185,7 +1275,7 @@ function liveStudentDraw(s, full) {
     body = '<div class="card"><div class="row" style="justify-content:space-between"><b>ข้อ ' + (s.cur + 1) + '/' + s.n + '</b><b class="mitr" style="font-size:22px">⏱️ <span id="lvLeft">' + s.left + '</span></b></div>' + exImg(s.q.src) + '<div class="q" style="font-size:18px">' + esc(s.q.q) + '</div>' +
       (s.mine === null ? s.q.c.map(function (c, i) { return '<button class="opt" data-lv="' + i + '" style="border-left:8px solid ' + LVC[i] + '"><b>' + L[i] + '</b><span>' + esc(c) + '</span></button>'; }).join('') : '<div class="fb ok center">✔ ส่งคำตอบ ' + L[s.mine] + ' แล้ว รอเฉลย…</div>') + '</div>';
   } else if (s.phase === 'reveal') {
-    var ok = s.last && s.last.ok;
+    var ok = s.last && s.last.ok; if (full) sfx(ok ? 'ok' : 'bad');
     body = '<div class="card center"><div style="font-size:52px">' + (s.last === null ? '⌛' : ok ? '🎉' : '😅') + '</div><h2>' + (s.last === null ? 'ไม่ได้ตอบข้อนี้' : ok ? 'ถูกต้อง! +' + s.last.pts : 'ยังไม่ถูก') + '</h2><p>คำตอบคือ <b>' + L[s.a] + '. ' + esc(s.q.c[s.a]) + '</b></p><p class="mitr" style="font-size:20px">อันดับ ' + (s.rank || '-') + ' จาก ' + s.players + ' คน</p></div>';
   } else {
     body = '<div class="card center"><div style="font-size:52px">🏁</div><h2>จบการติว</h2><p class="mitr" style="font-size:22px">คะแนน ' + s.score + ' • อันดับ ' + (s.rank || '-') + ' จาก ' + (s.players || '-') + '</p>' + (s.top || []).map(function (t) { return '<div class="row small" style="justify-content:space-between;max-width:320px;margin:4px auto"><span>' + (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') + ' ' + esc(t.name) + '</span><b>' + t.score + '</b></div>'; }).join('') +
