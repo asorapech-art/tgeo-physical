@@ -1,0 +1,90 @@
+/**
+ * TGeo — ส่วนเสริมชุดที่ 2 (ใช้ไฟล์เดียวกันได้ทั้ง 3 เล่ม)
+ *  • แข่งระหว่างห้อง (room league)
+ *  • ครูมอบหมายงาน + นักเรียนดูงานที่ได้รับ
+ *  • รายงานผู้เรียนรายบุคคล (ข้อมูลสำหรับหน้า PDF)
+ * วางเป็นไฟล์ใหม่ชื่อ TGeoPlus ต่อจาก Code.gs (ต้องอยู่ลำดับหลัง Code.gs)
+ * สร้างแท็บใหม่ "งานที่มอบหมาย" ให้เองเมื่อใช้ครั้งแรก ไม่แก้ไขแท็บเดิม
+ */
+(function () {
+  if (typeof API === 'undefined') return;
+  var ASH = 'งานที่มอบหมาย', AH = ['รหัสงาน', 'วันที่สร้าง', 'มอบให้ (all / ห้อง / ระดับชั้น / ภายนอก / เลขประจำตัว คั่นด้วย ,)', 'ประเภท (unit/mock)', 'รหัสหน่วย หรือ ร้อยละขั้นต่ำ', 'ชื่องาน', 'กำหนดส่ง', 'หมายเหตุ', 'เปิดใช้'];
+  var ash = function () { var s = ss().getSheetByName(ASH); if (!s) { s = ss().insertSheet(ASH); s.getRange(1, 1, 1, AH.length).setValues([AH]); s.setFrozenRows(1); } return s; };
+  var arows = function () { var s = ash(), n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, AH.length).getValues(); };
+  var ymd = function (d) { return d instanceof Date ? Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy-MM-dd') : String(d || ''); };
+  var targets = function (r) { return String(r[2]).split(',').map(function (x) { return x.trim(); }).filter(String); };
+  var stuOf = function (v) { return { id: sid(v[0]), room: String(v[4]), type: v[11] === 'ภายนอก' ? 'ภายนอก' : 'ใน', school: String(v[12] || ''), grade: String(v[14] || String(v[4]).split('/')[0]) }; };
+  var isFor = function (r, s) { var t = targets(r); return t.indexOf('all') >= 0 || t.indexOf(s.id) >= 0 || (s.type === 'ภายนอก' ? t.indexOf('ภายนอก') >= 0 : t.indexOf(s.room) >= 0 || t.indexOf(s.grade) >= 0); };
+  var mockBy = function () { var m = {}; data('MOCK').forEach(function (r) { var k = sid(r[1]); (m[k] = m[k] || []).push({ at: r[0] instanceof Date ? r[0].getTime() : 0, pct: num(r[7]), title: String(r[4]), score: num(r[5]), full: num(r[6]), sec: num(r[8]), per: safe(r[9]) }); }); return m; };
+  var status = function (r, prog, mocks) {
+    var pass = num(settings().passPercent) || 60;
+    if (String(r[3]) === 'unit') { var u = (prog.units || {})[sid(r[4])]; return !!(u && u.post && u.post.best >= pass); }
+    var min = num(r[4]) || 0, t0 = r[1] instanceof Date ? r[1].getTime() : 0;
+    return (mocks || []).some(function (m) { return m.at >= t0 && m.pct >= min; });
+  };
+  var view = function (r) { return { id: String(r[0]), at: ymd(r[1]), target: String(r[2]), kind: String(r[3]), ref: sid(r[4]), title: String(r[5]), due: ymd(r[6]), note: String(r[7] || '') }; };
+
+  /** นักเรียน: งานที่ได้รับมอบหมาย */
+  API.myAssignments = function (p) {
+    var stu = auth(p.token), r = findRow(sheet('STU'), stu.id), me = r ? stuOf(r.values) : { id: stu.id, room: stu.room, type: stu.type, grade: '' };
+    var prog = loadProg(stu.id), mocks = mockBy()[stu.id] || [], today = ymd(new Date());
+    return arows().filter(function (r) { return r[0] !== '' && r[8] !== false && String(r[8]) !== 'FALSE' && isFor(r, me); }).map(function (r) {
+      var v = view(r); v.done = status(r, prog, mocks); v.late = !v.done && v.due && v.due < today; return v;
+    }).sort(function (a, b) { return (a.done - b.done) || String(a.due || '9').localeCompare(String(b.due || '9')); });
+  };
+
+  /** ครู: รายการงาน + ความคืบหน้า */
+  API.adminAssignList = function (p) {
+    admin(p.token);
+    var stus = data('STU').filter(function (v) { return v[0] !== ''; }).map(function (v) { var s = stuOf(v); s.name = v[1] + v[2] + ' ' + v[3]; s.no = v[5]; return s; });
+    var progs = {}; data('PROG').forEach(function (r) { progs[sid(r[0])] = safe(r[7]); });
+    var mocks = mockBy();
+    return arows().filter(function (r) { return r[0] !== '' && r[8] !== false && String(r[8]) !== 'FALSE'; }).map(function (r) {
+      var v = view(r), who = stus.filter(function (s) { return isFor(r, s); });
+      var notDone = who.filter(function (s) { return !status(r, progs[s.id] || {}, mocks[s.id]); });
+      v.total = who.length; v.done = who.length - notDone.length;
+      v.pending = notDone.slice(0, 300).map(function (s) { return { id: s.id, name: s.name, room: s.type === 'ภายนอก' ? s.school : s.room, no: s.no }; });
+      return v;
+    }).reverse();
+  };
+  API.adminAssignSave = function (p) {
+    admin(p.token);
+    var kind = p.kind === 'mock' ? 'mock' : 'unit', ref = clean(p.ref), title = clean(p.title).slice(0, 120), target = clean(p.target).slice(0, 2000) || 'all';
+    if (!ref) throw new Error(kind === 'unit' ? 'เลือกหน่วยการเรียนรู้' : 'กำหนดร้อยละขั้นต่ำ');
+    if (!title) throw new Error('ตั้งชื่องาน');
+    return locked(function () {
+      var s = ash(), id = 'A' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyMMddHHmmss');
+      s.appendRow([id, new Date(), target, kind, "'" + ref, title, p.due ? new Date(p.due + 'T23:59:00+07:00') : '', clean(p.note).slice(0, 500), true]);
+      return { id: id, message: 'มอบหมายงาน “' + title + '” แล้ว' };
+    });
+  };
+  API.adminAssignDelete = function (p) {
+    admin(p.token);
+    return locked(function () { var s = ash(), r = findRow(s, String(p.id)); if (!r) throw new Error('ไม่พบงาน'); s.getRange(r.row, 9).setValue(false); return true; });
+  };
+
+  /** แข่งระหว่างห้อง: เฉลี่ยแต้มต่อคน หน่วยที่ผ่านต่อคน และสัดส่วนคนที่เข้าเรียนใน 7 วัน */
+  API.roomLeague = function (p) {
+    var stu = auth(p.token), grp = {}, now = Date.now();
+    data('STU').forEach(function (v) { if (v[0] !== '') grp[sid(v[0])] = v[11] === 'ภายนอก' ? String(v[12] || 'ภายนอก') : String(v[4]); });
+    var G = {};
+    Object.keys(grp).forEach(function (id) { var g = grp[id]; (G[g] = G[g] || { name: g, n: 0, pts: 0, done: 0, act: 0 }).n++; });
+    data('PROG').forEach(function (r) { var g = G[grp[sid(r[0])]]; if (!g) return; g.pts += num(r[5]); g.done += num(r[3]); if (r[6] instanceof Date && now - r[6].getTime() < 7 * 864e5) g.act++; });
+    var mine = stu.type === 'ภายนอก' ? stu.school : stu.room;
+    var L = Object.keys(G).map(function (k) { var g = G[k]; return { name: g.name, n: g.n, avg: Math.round(g.pts / g.n), done: Math.round(g.done * 10 / g.n) / 10, act: Math.round(g.act * 100 / g.n), me: g.name === mine }; })
+      .filter(function (g) { return g.n >= 3 || g.me; }).sort(function (a, b) { return b.avg - a.avg || b.done - a.done; });
+    L.forEach(function (g, i) { g.rank = i + 1; });
+    return L;
+  };
+
+  /** ครู: ข้อมูลรายงานผู้เรียนรายบุคคล */
+  API.adminReport = function (p) {
+    admin(p.token);
+    var r = findRow(sheet('STU'), clean(p.studentId)); if (!r) throw new Error('ไม่พบนักเรียน');
+    var v = r.values, id = sid(v[0]), prog = loadProg(id), pr = findRow(sheet('PROG'), id), res = {};
+    data('RES').forEach(function (x) { if (sid(x[0]) === id) res[sid(x[3])] = { pre: x[4], post: x[5], first: x[6], n: x[7], ex: x[8], pass: x[9] === 'ผ่าน', cert: x[10] }; });
+    var mocks = (mockBy()[id] || []).slice(-10);
+    return { id: id, name: v[1] + v[2] + ' ' + v[3], room: v[11] === 'ภายนอก' ? String(v[12]) : String(v[4]), no: v[5], type: v[11] === 'ภายนอก' ? 'ภายนอก' : 'ใน',
+      lastLogin: fmt(v[9]), pts: pr ? num(pr.values[5]) : 0, updated: pr ? fmt(pr.values[6]) : '', res: res, bank: prog.bank || null, mocks: mocks, pass: num(settings().passPercent) || 60 };
+  };
+})();

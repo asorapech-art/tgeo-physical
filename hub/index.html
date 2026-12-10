@@ -101,6 +101,9 @@ function draw(fails) {
           : '<div class="small muted">' + (f ? '⚠️ ' + esc(f) : 'ยังไม่ได้เข้าสู่ระบบเล่มนี้') + '</div>') +
         '<div class="row" style="margin-top:auto;gap:8px"><a class="btn grow" style="background:' + b.c1 + '" href="' + url(b) + '">' + (x.snap ? '▶ เรียนต่อ' : 'สมัคร/เข้าเล่มนี้') + '</a></div></div></div>';
     }).join('') + '</div>' +
+    '<details class="card teach" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">👩‍🏫 สำหรับครู <span class="small muted" style="font-weight:400">— เข้าหน้าครูของแต่ละเล่ม (ใช้รหัสผ่านครูของเล่มนั้น)</span></summary>' +
+      '<div class="books" style="margin-top:12px">' + BOOKS.map(function (b) { return '<a class="btn" style="background:' + b.c1 + ';display:flex;gap:8px;align-items:center;justify-content:center" href="' + url(b) + '#admin">' + b.icon + ' หน้าครู ' + b.name + '</a>'; }).join('') + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">ในหน้าครูมี: 📊 ผลผู้เรียน • 📌 มอบหมายงาน • 🚨 ติดตามผู้เรียน • 📄 รายงานรายบุคคล (PDF) • 🎮 ติวสด</p></details>' +
     '<p class="small muted" style="text-align:center;margin-top:18px">ข้อสอบ TGeo เป็นลิขสิทธิ์ของมูลนิธิ สอวน. ใช้เพื่อการฝึกฝนเท่านั้น</p>';
   if ($('#bIn')) { $('#bIn').onclick = loginAll; $('#hPw').onkeydown = function (e) { if (e.key === 'Enter') loginAll(); }; }
   if ($('#bOut')) $('#bOut').onclick = logoutAll;
