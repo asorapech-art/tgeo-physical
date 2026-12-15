@@ -275,6 +275,7 @@ function boot() {
     CFG = c; $('#schoolFoot').textContent = c.schoolName;
     if (/^#verify=/.test(h)) return verifyView(decodeURIComponent(h.slice(8)));
     if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); return adminOpen(); }
+    var lm = /^#live=(\d{4})/.exec(h); if (lm) { history.replaceState(null, '', location.pathname + location.search); store('tgeo_lvpend', lm[1]); }
     var t = load('tgeo_token');
     if (!t) return showLogin();
     TOKEN = t;
@@ -411,7 +412,7 @@ function goHome() {
       '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind(); assignLoad();
+  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind(); assignLoad(); liveAutoJoin();
 }
 
 /* ---------------- unit map ---------------- */
@@ -1435,95 +1436,208 @@ function bankEnd() {
   $('#bkBack').onclick = bankView; $('#bkHome').onclick = goHome;
 }
 
-/* ---------------- ติวสด (live quiz) ---------------- */
-var LV = null, LVC = ['#dc2626', '#2563eb', '#d97706', '#16a34a'];
-function liveStop() { if (LV && LV.timer) clearTimeout(LV.timer); LV = null; }
-function liveJoinView() {
-  liveStop();
-  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card center" style="margin-top:10px"><h2>🎮 เข้าห้องติวสด</h2><p class="muted">ใส่รหัส PIN 4 หลักที่ครูแสดงบนจอ</p><input id="lvPin" inputmode="numeric" maxlength="4" style="font:500 34px Mitr,sans-serif;text-align:center;letter-spacing:10px;max-width:220px" placeholder="____"><div><button class="btn" id="lvGo" style="margin-top:12px">เข้าห้อง ▶</button></div></div>');
+/* ---------------- 🎮 ติวสดแบบ Kahoot ---------------- */
+var LV = null, LVC = ['#e21b3c', '#1368ce', '#d89e00', '#26890c'], LVS = ['▲', '◆', '●', '■'];
+/* เสียงประกอบ (สังเคราะห์ด้วย WebAudio ไม่ต้องโหลดไฟล์) */
+var LA = { on: (function () { try { return localStorage.getItem('tgeo_lvsnd') !== '0'; } catch (e) { return true; } })(), loop: null, step: 0 };
+function lvCtx() { if (!LA.on) return null; try { var C = SFX.ctx = SFX.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (C.state === 'suspended') C.resume(); return C; } catch (e) { return null; } }
+function lvTone(f, d, type, vol, at) {
+  var C = lvCtx(); if (!C) return; var t = C.currentTime + (at || 0), o = C.createOscillator(), g = C.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(C.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function lvNoise(d, vol, at, hp) {
+  var C = lvCtx(); if (!C) return; var t = C.currentTime + (at || 0), n = Math.floor(C.sampleRate * d), b = C.createBuffer(1, n, C.sampleRate), x = b.getChannelData(0);
+  for (var i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  var s = C.createBufferSource(), g = C.createGain(), f = C.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp || 800; s.buffer = b; g.gain.value = vol || 0.12; s.connect(f); f.connect(g); g.connect(C.destination); s.start(t);
+}
+function lvSnd(k) {
+  if (!LA.on) return;
+  var N = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+  if (k === 'join') { lvTone(N(84), 0.12, 'triangle', 0.12); lvTone(N(91), 0.16, 'triangle', 0.1, 0.07); }
+  else if (k === 'tick') lvTone(N(88), 0.05, 'square', 0.05);
+  else if (k === 'tock') lvTone(N(81), 0.05, 'square', 0.05);
+  else if (k === 'hurry') { lvTone(N(93), 0.08, 'square', 0.08); }
+  else if (k === 'lock') { lvTone(N(76), 0.07, 'triangle', 0.14); lvTone(N(83), 0.1, 'triangle', 0.12, 0.06); }
+  else if (k === 'ready') { lvTone(N(72), 0.18, 'sawtooth', 0.07); }
+  else if (k === 'go') { [72, 76, 79, 84].forEach(function (m, i) { lvTone(N(m), 0.14, 'square', 0.07, i * 0.06); }); }
+  else if (k === 'gong') { lvTone(N(45), 1.6, 'sine', 0.25); lvTone(N(57), 1.2, 'triangle', 0.08); lvNoise(0.5, 0.05, 0, 2000); }
+  else if (k === 'right') { [72, 76, 79, 84, 88].forEach(function (m, i) { lvTone(N(m), 0.18, 'triangle', 0.12, i * 0.07); }); }
+  else if (k === 'wrong') { lvTone(N(55), 0.25, 'sawtooth', 0.09); lvTone(N(50), 0.45, 'sawtooth', 0.09, 0.22); }
+  else if (k === 'drum') { for (var i = 0; i < 26; i++) lvNoise(0.06, 0.05 + i * 0.004, i * 0.07, 300); }
+  else if (k === 'fanfare') { [[67, 0], [72, 0.15], [76, 0.3], [79, 0.45], [84, 0.7]].forEach(function (x) { lvTone(N(x[0]), x[1] === 0.7 ? 0.9 : 0.16, 'square', 0.08, x[1]); lvTone(N(x[0] - 12), x[1] === 0.7 ? 0.9 : 0.16, 'triangle', 0.08, x[1]); }); }
+  else if (k === 'board') { [79, 83, 86].forEach(function (m, i) { lvTone(N(m), 0.12, 'triangle', 0.09, i * 0.09); }); }
+}
+/* เพลงวนในห้องรอ / ระหว่างคิด */
+function lvMusic(kind) {
+  if (LA.loop && LA.loop.kind === kind) return; lvMusicStop(); if (!kind || !LA.on) return;
+  var N = function (m) { return 440 * Math.pow(2, (m - 69) / 12); }, bass = [48, 48, 55, 55, 53, 53, 50, 55], mel = [72, 76, 79, 76, 74, 77, 81, 79, 76, 79, 84, 79, 77, 74, 71, 74];
+  LA.step = 0;
+  LA.loop = { kind: kind, id: setInterval(function () {
+    var s = LA.step++;
+    if (kind === 'lobby') { if (s % 2 === 0) lvTone(N(bass[(s / 2 | 0) % 8]), 0.22, 'triangle', 0.07); lvTone(N(mel[s % 16]), 0.12, 'square', 0.025); if (s % 4 === 2) lvNoise(0.03, 0.03, 0, 6000); }
+    else { if (s % 2 === 0) lvTone(N(bass[(s / 4 | 0) % 8] + 12), 0.1, 'triangle', 0.05); if (s % 4 === 0) lvNoise(0.03, 0.035, 0, 5000); }
+  }, kind === 'lobby' ? 190 : 230) };
+}
+function lvMusicStop() { if (LA.loop) clearInterval(LA.loop.id); LA.loop = null; }
+function lvSndBtn() { return '<button class="btn-ghost btn-sm" id="lvSnd" title="เปิด/ปิดเสียงติวสด">' + (LA.on ? '🔊' : '🔇') + '</button>'; }
+function lvSndBind() { var b = $('#lvSnd'); if (b) b.onclick = function () { LA.on = !LA.on; try { localStorage.setItem('tgeo_lvsnd', LA.on ? '1' : '0'); } catch (e) {} b.textContent = LA.on ? '🔊' : '🔇'; if (!LA.on) lvMusicStop(); else { LV && (LV.mk = ''); lvSnd('join'); } }; }
+function liveStop() { if (LV && LV.timer) clearTimeout(LV.timer); if (LV && LV.tk) clearInterval(LV.tk); lvMusicStop(); LV = null; }
+function lvJoinUrl(pin) { return location.href.split('#')[0].split('?')[0] + (window.TGEO_DEMO ? '?demo' : '') + '#live=' + pin; }
+
+/* ---------- นักเรียน ---------- */
+function liveJoinView(pin0) {
+  pin0 = typeof pin0 === 'string' ? pin0 : ''; liveStop();
+  render('<button class="btn-ghost btn-sm" id="bBack">← หน้าหลัก</button><div class="card center lvjoin" style="margin-top:10px"><div class="lvlogo">TGeo<b>!</b></div><h2>🎮 เข้าห้องติวสด</h2><p class="muted">ใส่ Game PIN 4 หลักบนจอครู หรือสแกน QR บนจอ</p><input id="lvPin" inputmode="numeric" maxlength="4" value="' + esc(pin0 || '') + '" placeholder="Game PIN"><div><button class="btn lventer" id="lvGo">เข้าเกม ▶</button></div></div>');
   $('#bBack').onclick = goHome;
-  $('#lvGo').onclick = function () { var pin = $('#lvPin').value.replace(/\D/g, ''); if (pin.length !== 4) return toast('PIN ต้องมี 4 หลัก'); call('liveJoin', { pin: pin }).then(function (r) { LV = { pin: pin, title: r.title, key: '', mine: null }; livePlay(); }); };
+  var go = function () { var pin = $('#lvPin').value.replace(/\D/g, ''); if (pin.length !== 4) return toast('PIN ต้องมี 4 หลัก'); liveEnter(pin); };
+  $('#lvGo').onclick = go; $('#lvPin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  if (!pin0) $('#lvPin').focus();
+}
+function liveEnter(pin) { lvCtx(); call('liveJoin', { pin: pin }).then(function (r) { lvSnd('join'); LV = { pin: pin, title: r.title, key: '', mk: '' }; livePlay(); }); }
+function liveAutoJoin() {
+  var k = 'tgeo_lvpend', pin = load(k); if (!pin || !ME) return; store(k, '');
+  liveJoinView(pin); setTimeout(function () { liveEnter(pin); }, 200);
 }
 function livePlay() {
   if (!LV) return;
   call('livePoll', { pin: LV.pin }, true).then(function (s) {
     if (!LV) return;
     if (LV.drawn && !$('#lvStu')) return liveStop();
-    var key = s.phase + ':' + s.cur + ':' + (s.mine === null ? '' : s.mine);
-    if (key !== LV.key || s.phase === 'q') liveStudentDraw(s, key !== LV.key);
+    var stage = s.phase === 'q' ? (s.ready > 0 ? 'r' : 'q') : s.phase, key = stage + ':' + s.cur + ':' + (s.mine === null ? '' : s.mine);
+    if (key !== LV.key) liveStudentDraw(s, LV.key.split(':')[0] + ':' + LV.key.split(':')[1] !== stage + ':' + s.cur); else lvLiveTick(s);
     LV.key = key;
-    if (s.phase !== 'end') LV.timer = setTimeout(livePlay, s.phase === 'q' ? 2000 : 2500);
-  }, function () { if (LV) LV.timer = setTimeout(livePlay, 4000); });
+    if (s.phase !== 'end') LV.timer = setTimeout(livePlay, s.phase === 'q' ? (s.ready > 0 ? 700 : 1200) : 1800);
+  }, function () { if (LV) LV.timer = setTimeout(livePlay, 3000); });
 }
-function liveStudentDraw(s, full) {
-  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', head = '<div class="card" style="padding:10px 14px"><div class="row" style="justify-content:space-between"><b class="mitr">🎮 ' + esc(LV.title) + '</b><span class="pill">⭐ ' + s.score + '</span></div></div>';
-  if (!full && s.phase === 'q') { var t = $('#lvLeft'); if (t) t.textContent = s.left; return; }
-  var body;
-  if (s.phase === 'lobby') body = '<div class="card center"><div style="font-size:48px">⏳</div><h2>เข้าห้องแล้ว</h2><p class="muted">รอครูเริ่มคำถามแรก…</p></div>';
-  else if (s.phase === 'q') {
-    body = '<div class="card"><div class="row" style="justify-content:space-between"><b>ข้อ ' + (s.cur + 1) + '/' + s.n + '</b><b class="mitr" style="font-size:22px">⏱️ <span id="lvLeft">' + s.left + '</span></b></div>' + exImg(s.q.src) + '<div class="q" style="font-size:18px">' + esc(s.q.q) + '</div>' +
-      (s.mine === null ? s.q.c.map(function (c, i) { return '<button class="opt" data-lv="' + i + '" style="border-left:8px solid ' + LVC[i] + '"><b>' + L[i] + '</b><span>' + esc(c) + '</span></button>'; }).join('') : '<div class="fb ok center">✔ ส่งคำตอบ ' + L[s.mine] + ' แล้ว รอเฉลย…</div>') + '</div>';
+function lvLiveTick(s) {
+  var t = $('#lvLeft'); if (t && s.phase === 'q') { t.textContent = s.ready > 0 ? s.ready : s.left; }
+  var r = $('#lvReady'); if (r && s.ready > 0) r.textContent = s.ready;
+}
+function lvHead(s) {
+  return '<div class="lvbar"><span>PIN ' + esc(LV.pin) + '</span><b>' + (s.cur >= 0 && s.cur < s.n ? (s.cur + 1) + ' / ' + s.n : esc(LV.title)) + '</b><span>' + (s.streak > 1 ? '🔥' + s.streak + ' ' : '') + '⭐ ' + s.score + '</span>' + lvSndBtn() + '</div>';
+}
+function liveStudentDraw(s, fresh) {
+  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', body, cls = 'lvstu';
+  if (s.phase === 'lobby') {
+    body = '<div class="lvwait"><div class="lvlogo">TGeo<b>!</b></div><h2>คุณอยู่ในเกมแล้ว! 🎉</h2><p>เห็นชื่อตัวเองบนจอครูไหม?</p><div class="lvdots"><i></i><i></i><i></i></div><p class="small">รอครูเริ่มเกม…</p></div>'; cls += ' lvbg';
+  } else if (s.phase === 'q' && s.ready > 0) {
+    if (fresh) lvSnd('ready');
+    body = '<div class="lvready"><p>ข้อ ' + (s.cur + 1) + ' จาก ' + s.n + '</p><div class="lvnum" id="lvReady">' + s.ready + '</div><p>เตรียมตัว!</p></div>'; cls += ' lvbg';
+  } else if (s.phase === 'q') {
+    if (s.mine === null) {
+      if (fresh) lvSnd('go');
+      body = '<div class="lvqtxt">' + exImg(s.q.src) + '<div>' + esc(s.q.q) + '</div><span class="lvclock" id="lvLeft">' + s.left + '</span></div><div class="lvtiles">' + s.q.c.map(function (c, i) {
+        return '<button class="lvtile" data-lv="' + i + '" style="background:' + LVC[i] + '"><span class="lvshape">' + LVS[i] + '</span><span class="lvtext"><b>' + L[i] + '</b> ' + esc(c) + '</span></button>'; }).join('') + '</div>';
+    } else {
+      body = '<div class="lvwait"><div class="lvshape big" style="color:' + LVC[s.mine] + '">' + LVS[s.mine] + '</div><h2>ส่งคำตอบแล้ว!</h2><p>คิดเร็วดี 🤔 รอดูว่าถูกไหม…</p><div class="lvdots"><i></i><i></i><i></i></div></div>'; cls += ' lvbg';
+    }
   } else if (s.phase === 'reveal') {
-    var ok = s.last && s.last.ok; if (full) sfx(ok ? 'ok' : 'bad');
-    body = '<div class="card center"><div style="font-size:52px">' + (s.last === null ? '⌛' : ok ? '🎉' : '😅') + '</div><h2>' + (s.last === null ? 'ไม่ได้ตอบข้อนี้' : ok ? 'ถูกต้อง! +' + s.last.pts : 'ยังไม่ถูก') + '</h2><p>คำตอบคือ <b>' + L[s.a] + '. ' + esc(s.q.c[s.a]) + '</b></p><p class="mitr" style="font-size:20px">อันดับ ' + (s.rank || '-') + ' จาก ' + s.players + ' คน</p></div>';
+    var last = s.last, ok = last && last.ok;
+    if (fresh) lvSnd(ok ? 'right' : 'wrong');
+    cls += ok ? ' lvok' : ' lvno';
+    body = '<div class="lvres"><div class="lvbig">' + (last === null ? '⌛' : ok ? '✔' : '✘') + '</div><h2>' + (last === null ? 'หมดเวลา!' : ok ? 'ถูกต้อง!' : 'ยังไม่ถูก') + '</h2>' +
+      (ok ? '<div class="lvpts">+' + last.pts + '</div>' + (last.bonus ? '<div class="lvstreak">🔥 ตอบถูกติดกัน ' + s.streak + ' ข้อ • โบนัส +' + last.bonus + '</div>' : '') : '<p>คำตอบคือ <b>' + LVS[s.a] + ' ' + L[s.a] + '. ' + esc(s.q.c[s.a]) + '</b></p>' + (s.streak === 0 && last ? '<p class="small">สตรีคหลุด ข้อหน้าเอาใหม่! 💪</p>' : '')) +
+      '<div class="lvrank">อันดับ <b>' + (s.rank || '-') + '</b> จาก ' + s.players + (s.move > 0 ? ' <span class="up">▲' + s.move + '</span>' : s.move < 0 ? ' <span class="dn">▼' + (-s.move) + '</span>' : '') + '</div>' +
+      (s.behind ? '<p class="small">ตามหลัง ' + esc(s.behind.name) + ' อยู่ ' + s.behind.gap + ' แต้ม</p>' : s.rank === 1 ? '<p class="small">👑 นำอยู่! รักษาไว้นะ</p>' : '') + '</div>';
   } else {
-    body = '<div class="card center"><div style="font-size:52px">🏁</div><h2>จบการติว</h2><p class="mitr" style="font-size:22px">คะแนน ' + s.score + ' • อันดับ ' + (s.rank || '-') + ' จาก ' + (s.players || '-') + '</p>' + (s.top || []).map(function (t) { return '<div class="row small" style="justify-content:space-between;max-width:320px;margin:4px auto"><span>' + (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') + ' ' + esc(t.name) + '</span><b>' + t.score + '</b></div>'; }).join('') +
-      '<button class="btn" id="lvHome" style="margin-top:12px">หน้าหลัก</button></div>';
+    if (fresh) { lvSnd(s.rank && s.rank <= 3 ? 'fanfare' : 'board'); if (s.rank && s.rank <= 3) cheer('win'); }
+    cls += ' lvbg';
+    body = '<div class="lvres"><div class="lvbig">' + (s.rank === 1 ? '🥇' : s.rank === 2 ? '🥈' : s.rank === 3 ? '🥉' : '🏁') + '</div><h2>' + (s.rank && s.rank <= 3 ? 'ขึ้นโพเดียม!' : 'จบเกม') + '</h2><div class="lvpts">' + s.score + ' แต้ม</div><div class="lvrank">อันดับ <b>' + (s.rank || '-') + '</b> จาก ' + (s.players || '-') + '</div>' +
+      '<div class="lvtop">' + (s.top || []).map(function (t) { return '<div><span>' + (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') + ' ' + esc(t.name) + '</span><b>' + t.score + '</b></div>'; }).join('') + '</div><button class="btn" id="lvHome">หน้าหลัก</button></div>';
   }
-  render('<div id="lvStu">' + head + body + '</div>'); LV.drawn = true;
+  render('<div id="lvStu" class="' + cls + '">' + lvHead(s) + body + '</div>'); LV.drawn = true; lvSndBind();
   if ($('#lvHome')) $('#lvHome').onclick = function () { liveStop(); goHome(); };
-  $$('[data-lv]').forEach(function (b) { b.onclick = function () { var c = +b.dataset.lv; $$('[data-lv]').forEach(function (x) { x.disabled = true; }); b.classList.add('sel'); call('liveAnswer', { pin: LV.pin, qi: s.cur, c: c }).then(function () { LV.key = ''; }, function () {}); }; });
+  $$('[data-lv]').forEach(function (b) { b.onclick = function () { var c = +b.dataset.lv; lvSnd('lock'); $$('[data-lv]').forEach(function (x) { x.disabled = true; if (x !== b) x.classList.add('off'); }); b.classList.add('sel');
+    call('liveAnswer', { pin: LV.pin, qi: s.cur, c: c }).then(function () { LV.key = ''; clearTimeout(LV.timer); livePlay(); }, function () { LV.key = ''; }); }; });
 }
 
-/* ครู: สร้างและคุมห้อง */
+/* ---------- ครู: สร้างและคุมห้อง ---------- */
 function adminLive() {
   liveStop();
   var units = openUnits();
-  render(adminTabs('l') + '<div class="card"><h2>🎮 ติวสด / แข่งในห้อง</h2><p class="small muted">นักเรียนเข้าจากปุ่ม 🎮 ติวสด ในหน้าหลัก แล้วใส่ PIN • ตอบถูกได้ 500–1,000 แต้ม ยิ่งเร็วยิ่งได้มาก</p>' +
-    '<label>ชุดคำถาม</label><select id="lvS"><option value="real">ข้อสอบจริง TGeo ทุกหน่วย</option><option value="y2567">ข้อสอบจริงปี 2567</option><option value="y2568">ข้อสอบจริงปี 2568</option><option value="y2569">ข้อสอบจริงปี 2569</option>' + units.map(function (o) { return '<option value="' + esc(o.code) + '">หน่วย ' + esc(o.code) + ' ' + esc(o.title) + '</option>'; }).join('') + '</select>' +
-    '<div class="row" style="gap:10px"><label class="grow">จำนวนข้อ<select id="lvN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label><label class="grow">เวลาต่อข้อ<select id="lvT"><option value="15">15 วิ</option><option value="20" selected>20 วิ</option><option value="30">30 วิ</option><option value="45">45 วิ</option><option value="60">60 วิ</option></select></label></div>' +
-    '<button class="btn" id="lvNew" style="margin-top:12px">สร้างห้อง ▶</button></div>');
-  bindTabs();
-  $('#lvNew').onclick = function () { var sel = $('#lvS'); call('liveCreate', { token: ADM.token, source: sel.value, title: sel.options[sel.selectedIndex].text, n: $('#lvN').value, sec: $('#lvT').value }).then(function (r) { LV = { pin: r.pin, host: true, key: '' }; liveHost(); }); };
+  render(adminTabs('l') + '<div class="card"><h2>🎮 ติวสด (แบบ Kahoot)</h2><p class="small muted">นักเรียนเข้าเกมได้ 2 ทาง: กด 🎮 ติวสด แล้วใส่ PIN หรือสแกน QR บนจอ • ตอบถูก 500–1,000 แต้ม (ยิ่งเร็วยิ่งได้มาก) + โบนัสตอบถูกติดกันสูงสุด +500</p>' +
+    '<label>ชุดคำถาม</label><select id="lvS"><optgroup label="ข้อสอบจริง TGeo"><option value="real">ข้อสอบจริง ทุกหน่วย</option><option value="y2567">ข้อสอบจริงปี 2567</option><option value="y2568">ข้อสอบจริงปี 2568</option><option value="y2569">ข้อสอบจริงปี 2569</option></optgroup>' +
+    '<optgroup label="ข้อสอบคู่ขนาน"><option value="para">คู่ขนาน ทุกหน่วย</option><option value="mix">ผสม ข้อสอบจริง + คู่ขนาน</option>' + units.map(function (o) { return '<option value="p' + esc(o.code) + '">คู่ขนาน หน่วย ' + esc(o.code) + ' ' + esc(o.title) + '</option>'; }).join('') + '</optgroup>' +
+    '<optgroup label="แบบทดสอบประจำหน่วย">' + units.map(function (o) { return '<option value="' + esc(o.code) + '">หน่วย ' + esc(o.code) + ' ' + esc(o.title) + '</option>'; }).join('') + '</optgroup></select>' +
+    '<div class="row" style="gap:10px"><label class="grow">จำนวนข้อ<select id="lvN"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><label class="grow">เวลาต่อข้อ<select id="lvT"><option value="10">10 วิ</option><option value="20" selected>20 วิ</option><option value="30">30 วิ</option><option value="45">45 วิ</option><option value="60">60 วิ</option><option value="90">90 วิ</option></select></label></div>' +
+    '<label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" id="lvAuto" checked style="width:auto"> เฉลยอัตโนมัติเมื่อทุกคนตอบครบ</label>' +
+    '<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="lvNew">สร้างเกม ▶</button>' + lvSndBtn() + '</div></div>');
+  bindTabs(); lvSndBind();
+  $('#lvNew').onclick = function () { lvCtx(); var sel = $('#lvS'); call('liveCreate', { token: ADM.token, source: sel.value, title: sel.options[sel.selectedIndex].text, n: $('#lvN').value, sec: $('#lvT').value }).then(function (r) { LV = { pin: r.pin, host: true, key: '', auto: $('#lvAuto').checked, seen: 0 }; liveHost(); }); };
 }
 function liveHost() {
   if (!LV || !LV.host) return;
   call('liveHost', { token: ADM.token, pin: LV.pin }, true).then(function (s) {
     if (!LV || !LV.host) return;
     if (LV.drawn && !$('#lvRoot')) return liveStop();
-    var key = s.phase + ':' + s.cur + ':' + s.players + ':' + s.answered + ':' + s.left;
-    if (key !== LV.key) liveHostDraw(s);
-    LV.key = key;
-    if (s.phase === 'q' && s.left <= 0 && !LV.revealing) { LV.revealing = true; call('liveReveal', { token: ADM.token, pin: LV.pin }, true).then(function () { LV.revealing = false; }, function () { LV.revealing = false; }); }
-    if (s.phase !== 'end') LV.timer = setTimeout(liveHost, 1500);
+    var ready = s.ready || 0, stage = s.phase === 'q' ? (ready > 0 ? 'r' : 'q') : s.phase === 'reveal' && LV.board ? 'b' : s.phase;
+    var key = stage + ':' + s.cur + ':' + s.players + ':' + (stage === 'q' ? s.answered : '') + ':' + (s.phase === 'lobby' ? s.names.length : '');
+    if (s.phase === 'lobby' && s.players > LV.seen) lvSnd('join');
+    LV.seen = s.players;
+    if (stage === 'q' && s.answered > (LV.ans || 0)) lvSnd('lock');
+    LV.ans = stage === 'q' ? s.answered : 0;
+    if (key !== LV.key) liveHostDraw(s, stage, LV.key.split(':').slice(0, 2).join(':') !== stage + ':' + s.cur);
+    else lvHostTick(s, stage);
+    LV.key = key; LV.s = s;
+    var allIn = s.players > 0 && s.answered >= s.players;
+    if (s.phase === 'q' && ready === 0 && (s.left <= 0 || (LV.auto && allIn)) && !LV.revealing) { LV.revealing = true; call('liveReveal', { token: ADM.token, pin: LV.pin }, true).then(function () { LV.revealing = false; LV.key = ''; }, function () { LV.revealing = false; }); }
+    if (s.phase !== 'end') LV.timer = setTimeout(liveHost, s.phase === 'q' ? 900 : 1500);
   }, function () { if (LV) LV.timer = setTimeout(liveHost, 3000); });
 }
-function liveHostDraw(s) {
-  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', btn = '', body = '';
-  var board = function (n) { return s.board.slice(0, n).map(function (b) { return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span>' + (['🥇', '🥈', '🥉'][b.rank - 1] || b.rank + '.') + ' ' + esc(b.name) + '</span><b>' + b.score + '</b></div>'; }).join(''); };
-  if (s.phase === 'lobby') {
-    body = '<div class="center"><p class="muted">ให้นักเรียนกด 🎮 ติวสด แล้วใส่ PIN</p><div class="mitr" style="font-size:72px;letter-spacing:12px;color:var(--brand)">' + s.pin + '</div><p class="mitr" style="font-size:22px">👥 ' + s.players + ' คน</p><div class="small">' + s.names.map(function (n) { return '<span class="pill" style="margin:2px">' + esc(n) + '</span>'; }).join('') + '</div></div>';
-    btn = '<button class="btn" id="lvNext">▶ เริ่มข้อแรก</button>';
-  } else if (s.phase === 'q') {
-    body = '<div class="row" style="justify-content:space-between"><b>ข้อ ' + (s.cur + 1) + '/' + s.n + '</b><b class="mitr" style="font-size:40px;color:' + (s.left <= 5 ? 'var(--earth)' : 'var(--brand)') + '">' + s.left + '</b><b>ตอบแล้ว ' + s.answered + '/' + s.players + '</b></div>' + exImg(s.q.src) + '<div class="q" style="font-size:22px">' + esc(s.q.q) + '</div>' +
-      s.q.c.map(function (c, i) { return '<div class="opt" style="border-left:10px solid ' + LVC[i] + ';font-size:18px"><b>' + L[i] + '</b><span>' + esc(c) + '</span></div>'; }).join('') + '<p class="small muted">' + esc(s.q.src || 'หน่วย ' + s.q.u) + '</p>';
-    btn = '<button class="btn-earth" id="lvRev">เฉลยเลย</button>';
-  } else if (s.phase === 'reveal') {
+function lvHostTick(s, stage) {
+  if (stage === 'r') { var r = $('#lvReady'); if (r && r.textContent !== String(s.ready)) { r.textContent = s.ready; lvSnd('ready'); } }
+  if (stage === 'q') { var t = $('#lvLeft'); if (t) { t.textContent = s.left; t.parentNode.classList.toggle('hurry', s.left <= 5); if (s.left !== LV.lastLeft && s.left <= 5 && s.left > 0) lvSnd('hurry'); LV.lastLeft = s.left; var ring = $('#lvRing'); if (ring) ring.style.setProperty('--p', Math.round(s.left * 100 / s.sec)); } }
+}
+function lvPodium(board) {
+  var p = [board[1], board[0], board[2]], h = [150, 210, 110], cls = ['p2', 'p1', 'p3'], md = ['🥈', '🥇', '🥉'];
+  return '<div class="lvpodium">' + p.map(function (b, i) { return '<div class="pcol ' + cls[i] + '" style="animation-delay:' + [1.2, 2.6, 0.2][i] + 's">' + (b ? '<div class="pname">' + esc(b.name) + '</div><div class="pscore">' + b.score + '</div>' : '<div class="pname">—</div>') + '<div class="pblock" style="height:' + h[i] + 'px">' + md[i] + '</div></div>'; }).join('') + '</div>';
+}
+function liveHostDraw(s, stage, fresh) {
+  var L = s.q && s.q.abcd ? 'ABCD' : 'กขคง', btn = '', body = '', cls = 'lvhost';
+  if (stage !== 'lobby') lvMusic(stage === 'q' ? 'think' : null); else lvMusic('lobby');
+  if (stage === 'lobby') {
+    var url = lvJoinUrl(s.pin);
+    body = '<div class="lvlobby"><div class="lvjoinbox"><div><div class="small">เข้าเกมที่ ' + esc(location.host || 'หน้าเว็บบทเรียน') + ' → 🎮 ติวสด</div><div class="lvpin">Game PIN: <b>' + s.pin + '</b></div></div><div class="lvqr" id="lvQr"></div></div>' +
+      '<div class="lvcount"><b>' + s.players + '</b> ผู้เล่น</div><div class="lvnames">' + s.names.map(function (n) { return '<span class="lvname" data-kick="' + esc(n) + '" title="แตะเพื่อนำออก">' + esc(n) + '</span>'; }).join('') + (s.players ? '' : '<p class="muted">กำลังรอผู้เล่น…</p>') + '</div></div>';
+    btn = '<button class="btn lvstart" id="lvNext"' + (s.players ? '' : ' disabled') + '>▶ เริ่มเกม</button>'; cls += ' lvbg';
+  } else if (stage === 'r') {
+    if (fresh) lvSnd('ready');
+    body = '<div class="lvreadyh"><div class="small">ข้อ ' + (s.cur + 1) + ' / ' + s.n + '</div><h2>' + esc(s.q.q) + '</h2><div class="lvnum" id="lvReady">' + s.ready + '</div></div>'; cls += ' lvbg';
+  } else if (stage === 'q') {
+    if (fresh) lvSnd('go');
+    body = '<div class="lvqhead">' + esc(s.q.q) + '</div><div class="lvmid"><div class="lvtimer" style="--p:100" id="lvRing"><span id="lvLeft">' + s.left + '</span></div>' + exImg(s.q.src) + '<div class="lvanswers"><b>' + s.answered + '</b><small>ตอบแล้ว / ' + s.players + '</small></div></div>' +
+      '<div class="lvtiles host">' + s.q.c.map(function (c, i) { return '<div class="lvtile" style="background:' + LVC[i] + '"><span class="lvshape">' + LVS[i] + '</span><span class="lvtext">' + esc(c) + '</span></div>'; }).join('') + '</div><p class="small muted" style="margin:6px 0 0">' + esc(s.q.src || 'หน่วย ' + s.q.u) + '</p>';
+    btn = '<button class="btn-earth" id="lvRev">⏭ เฉลยเลย</button>';
+  } else if (stage === 'reveal') {
+    if (fresh) lvSnd('gong');
     var mx = Math.max.apply(null, s.dist.concat([1]));
-    body = '<div class="q" style="font-size:20px">' + (s.cur + 1) + '. ' + esc(s.q.q) + '</div>' + s.q.c.map(function (c, i) { return '<div class="opt ' + (i === s.q.a ? 'right' : 'dim') + '" style="border-left:10px solid ' + LVC[i] + '"><b>' + L[i] + '</b><span class="grow">' + esc(c) + '</span><b>' + s.dist[i] + '</b></div><div class="bar" style="margin:-4px 0 8px"><i style="width:' + Math.round(s.dist[i] * 100 / mx) + '%;background:' + LVC[i] + '"></i></div>'; }).join('') +
-      '<h3>🏆 อันดับ</h3>' + board(5);
-    btn = '<button class="btn" id="lvNext">' + (s.cur + 1 < s.n ? 'ข้อต่อไป ▶' : 'ดูผลรวม 🏁') + '</button>';
+    body = '<div class="lvqhead">' + esc(s.q.q) + '</div><div class="lvbars">' + s.q.c.map(function (c, i) { var ok = i === s.q.a;
+      return '<div class="lvbcol' + (ok ? ' ok' : ' dim') + '"><b>' + s.dist[i] + (ok ? ' ✔' : '') + '</b><i style="height:' + Math.max(6, Math.round(s.dist[i] * 160 / mx)) + 'px;background:' + LVC[i] + '"></i><span style="background:' + LVC[i] + '">' + LVS[i] + '</span></div>'; }).join('') + '</div>' +
+      '<div class="lvtiles host">' + s.q.c.map(function (c, i) { return '<div class="lvtile' + (i === s.q.a ? '' : ' off') + '" style="background:' + LVC[i] + '"><span class="lvshape">' + LVS[i] + '</span><span class="lvtext">' + esc(c) + (i === s.q.a ? ' ✔' : '') + '</span></div>'; }).join('') + '</div>' +
+      '<p class="center mitr" style="margin:8px 0 0">ตอบถูก ' + (s.correct || 0) + ' จาก ' + s.players + ' คน</p>';
+    btn = '<button class="btn" id="lvBoard">🏆 ตารางคะแนน</button>';
+  } else if (stage === 'b') {
+    if (fresh) lvSnd('board');
+    body = '<h2 class="center" style="margin:4px 0 10px">🏆 ตารางคะแนน</h2><div class="lvsb">' + s.board.slice(0, 5).map(function (b, i) {
+      return '<div class="lvsbrow" style="animation-delay:' + (i * 0.12) + 's"><span class="r">' + b.rank + '</span><span class="grow">' + esc(b.name) + (b.streak > 1 ? ' <small>🔥' + b.streak + '</small>' : '') + '</span>' + (b.move > 0 ? '<span class="up">▲' + b.move + '</span>' : b.move < 0 ? '<span class="dn">▼' + (-b.move) + '</span>' : '') + (b.gain ? '<small class="g">+' + b.gain + '</small>' : '') + '<b>' + b.score + '</b></div>'; }).join('') + '</div>';
+    btn = '<button class="btn" id="lvNext">' + (s.cur + 1 < s.n ? 'ข้อต่อไป ▶' : '🏁 ประกาศผล') + '</button>'; cls += ' lvbg';
   } else {
-    body = '<div class="center"><div style="font-size:56px">🏁</div><h2>' + esc(s.title) + '</h2></div>' + board(50);
-    btn = '<button class="btn-ghost" id="lvCopy">📋 คัดลอกผล</button><button class="btn" id="lvAgain">สร้างห้องใหม่</button>';
+    if (fresh) { lvMusicStop(); lvSnd('drum'); setTimeout(function () { lvSnd('fanfare'); cheer('win'); }, 2500); }
+    body = '<h2 class="center" style="margin:0">🏁 ' + esc(s.title) + '</h2>' + lvPodium(s.board) + '<details class="lvall"><summary>ดูคะแนนทุกคน (' + s.board.length + ')</summary>' + s.board.map(function (b) { return '<div class="row" style="justify-content:space-between;border-bottom:1px solid #e5e7eb;padding:4px 0"><span>' + b.rank + '. ' + esc(b.name) + '</span><b>' + b.score + '</b></div>'; }).join('') + '</details>';
+    btn = '<button class="btn-ghost" id="lvCopy">📋 คัดลอกผล</button><button class="btn" id="lvAgain">สร้างเกมใหม่</button>'; cls += ' lvbg';
   }
-  render(adminTabs('l') + '<div class="card" id="lvRoot"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="pill">PIN ' + s.pin + '</span><span class="small muted">' + esc(s.title) + '</span></div>' + body + '<div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px">' + (s.phase !== 'end' ? '<button class="btn-ghost btn-sm" id="lvEnd">จบห้อง</button>' : '') + btn + '</div></div>');
-  LV.drawn = true; bindTabs();
-  var act = function (a) { call(a, { token: ADM.token, pin: LV.pin }).then(function () { LV.key = ''; clearTimeout(LV.timer); liveHost(); }); };
-  if ($('#lvNext')) $('#lvNext').onclick = function () { act('liveNext'); };
+  render(adminTabs('l') + '<div class="card ' + cls + '" id="lvRoot"><div class="lvtop2"><span class="pill">PIN ' + s.pin + '</span><span class="small">' + esc(s.title) + '</span>' + lvSndBtn() + '</div>' + body + '<div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px">' + (s.phase !== 'end' ? '<button class="btn-ghost btn-sm" id="lvEnd">จบเกม</button>' : '') + btn + '</div></div>');
+  LV.drawn = true; bindTabs(); lvSndBind();
+  if ($('#lvQr') && window.QRCode) { try { new window.QRCode($('#lvQr'), { text: lvJoinUrl(s.pin), width: 168, height: 168 }); } catch (e) {} }
+  else if ($('#lvQr')) $('#lvQr').innerHTML = '<div class="small" style="max-width:170px;word-break:break-all">' + esc(lvJoinUrl(s.pin)) + '</div>';
+  var act = function (a) { call(a, { token: ADM.token, pin: LV.pin }).then(function () { LV.key = ''; LV.board = false; clearTimeout(LV.timer); liveHost(); }); };
+  if ($('#lvNext')) $('#lvNext').onclick = function () { lvCtx(); act('liveNext'); };
   if ($('#lvRev')) $('#lvRev').onclick = function () { act('liveReveal'); };
+  if ($('#lvBoard')) $('#lvBoard').onclick = function () { LV.board = true; LV.key = ''; liveHostDraw(LV.s, 'b', true); LV.key = 'b:' + LV.s.cur + ':' + LV.s.players + '::'; };
   if ($('#lvEnd')) $('#lvEnd').onclick = function () { if (this.dataset.sure) act('liveEnd'); else { this.dataset.sure = 1; this.textContent = 'แตะอีกครั้งเพื่อจบ'; } };
   if ($('#lvAgain')) $('#lvAgain').onclick = adminLive;
+  $$('[data-kick]').forEach(function (x) { x.onclick = function () { if (!x.dataset.sure) { x.dataset.sure = 1; x.classList.add('kick'); return; } call('liveKick', { token: ADM.token, pin: LV.pin, name: x.dataset.kick }).then(function () { LV.key = ''; }); }; });
   if ($('#lvCopy')) $('#lvCopy').onclick = function () { var t = ['อันดับ\tชื่อ\tคะแนน'].concat(s.board.map(function (b) { return b.rank + '\t' + b.name + '\t' + b.score; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }); };
 }
 
@@ -2050,7 +2164,7 @@ window.addEventListener('offline', netBadge);
 document.addEventListener('DOMContentLoaded', function () {
   $('#logo').onclick = function () { ME ? goHome() : CFG && showLogin(); };
   $('#adm').onclick = function (e) { e.preventDefault(); if (CFG) adminOpen(); };
-  window.addEventListener('hashchange', function () { if (/^#verify=/.test(location.hash) && CFG) verifyView(decodeURIComponent(location.hash.slice(8))); });
+  window.addEventListener('hashchange', function () { var lm = /^#live=(\d{4})/.exec(location.hash); if (lm && CFG) { history.replaceState(null, '', location.pathname + location.search); store('tgeo_lvpend', lm[1]); if (ME) liveAutoJoin(); return; } if (/^#verify=/.test(location.hash) && CFG) verifyView(decodeURIComponent(location.hash.slice(8))); });
   boot();
 });
 window.__tgeo = { drawQR: drawQR };
