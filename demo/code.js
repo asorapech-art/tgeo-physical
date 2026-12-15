@@ -720,6 +720,7 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
  *  • รายงานผู้เรียนรายบุคคล (ข้อมูลสำหรับหน้า PDF)
  *  • สร้างเกียรติบัตรใหม่ (ดึงชื่อ-ห้อง/โรงเรียน และคะแนนล่าสุด เลขที่และวันที่ออกเดิม QR ยังใช้ได้)
  *  • ติวสดแบบ Kahoot: นับถอยหลัง 3-2-1, โบนัสตอบถูกติดกัน, อันดับขึ้น/ลงรายข้อ, ชุดข้อสอบคู่ขนาน
+ *    ชุด Hardcore / Echo70 / Beyond และเข้าเล่นแบบไม่ต้องล็อกอิน (ตั้งชื่อเล่น)
  * วางเป็นไฟล์ใหม่ชื่อ TGeoPlus ต่อจาก Code.gs (ต้องอยู่ลำดับหลัง Code.gs)
  * สร้างแท็บใหม่ "งานที่มอบหมาย" ให้เองเมื่อใช้ครั้งแรก ไม่แก้ไขแท็บเดิม
  */
@@ -839,11 +840,12 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     var mk = function () { return fetchJSON('content/mock.json'); };
     if (/^\d+\.\d+$/.test(src)) pool = unitTest(src).map(function (q) { return { q: q[0], c: q[1], a: q[2], src: String(q[3] || ''), u: src }; });
     else if (/^p\d+\.\d+$/.test(src)) { var u = src.slice(1); pool = mk().para.filter(function (q) { return q.u === u; }).map(function (q) { return { q: q.q, c: q.c, a: q.a, src: '', u: q.u }; }); }
+    else if (/^set:/.test(src)) { var sp = src.split(':'), LB = fetchJSON('content/livebank.json'), scope = sp[2] || 'all'; pool = LB.items.filter(function (q) { return (sp[1] === 'ALL' || q.s === sp[1]) && (scope === 'all' || q.k === scope || q.k.charAt(0) === scope); }).map(function (q) { return { q: q.q, c: q.c, a: q.a, src: '', u: q.k, img: q.i || '' }; }); }
     else if (src === 'para') pool = mk().para.map(function (q) { return { q: q.q, c: q.c, a: q.a, src: '', u: q.u }; });
     else if (src === 'mix') { var m = mk(); pool = m.real.map(function (q) { return { q: q.q, c: q.c, a: q.a, src: q.s, u: q.u }; }).concat(m.para.map(function (q) { return { q: q.q, c: q.c, a: q.a, src: '', u: q.u }; })); }
     else pool = mk().real.filter(function (q) { return src === 'real' || 'y' + q.y === src; }).map(function (q) { return { q: q.q, c: q.c, a: q.a, src: q.s, u: q.u }; });
     if (!pool.length) throw new Error('ไม่พบข้อสอบในชุดที่เลือก');
-    var qs = shuffleArr(pool).slice(0, n).map(function (q) { var real = /^TGeo/.test(q.src), ord = range(q.c.length); if (!real) ord = shuffleArr(ord); return { q: q.q, c: ord.map(function (j) { return q.c[j]; }), a: ord.indexOf(q.a), src: q.src, u: q.u, abcd: real }; });
+    var qs = shuffleArr(pool).slice(0, n).map(function (q) { var real = /^TGeo/.test(q.src), ord = range(q.c.length); if (!real) ord = shuffleArr(ord); return { q: q.q, c: ord.map(function (j) { return q.c[j]; }), a: ord.indexOf(q.a), src: q.src, u: q.u, abcd: real, img: q.img || '' }; });
     var c = CacheService.getScriptCache(), pin;
     do { pin = String(Math.floor(1000 + Math.random() * 9000)); } while (c.get('lv_' + pin));
     c.put('lv_' + pin, JSON.stringify({ pin: pin, title: String(p.title || src), qs: qs, cur: -1, phase: 'lobby', sec: sec, t: 0, scores: {}, last: {}, dist: [], streak: {}, prev: {}, v: 2 }), TTL);
@@ -886,14 +888,15 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     var nOk = 0; if (S.phase === 'reveal') Object.keys(S.last || {}).forEach(function (id) { if (S.last[id] && S.last[id].ok) nOk++; });
     return { v: 2, pin: S.pin, title: S.title, phase: S.phase, cur: S.cur, n: S.qs.length, sec: S.sec, left: tm.left, ready: tm.ready,
       players: ids.length, names: ids.map(function (id) { return P[id]; }).slice(0, 200), answered: answered, correct: nOk,
-      q: q && (S.phase !== 'q' || tm.ready === 0 || true) ? { q: q.q, c: q.c, src: q.src, u: q.u, abcd: q.abcd, a: show ? q.a : null } : null,
+      q: q ? { q: q.q, c: q.c, src: q.src, u: q.u, abcd: q.abcd, img: q.img || '', a: show ? q.a : null } : null,
       dist: S.phase === 'reveal' ? S.dist : null, board: lvBoard(S, P, S.phase === 'end' ? 100 : 10) };
   };
+  var lvWho = function (p) { if (p.gid) { var pin = CacheService.getScriptCache().get('lvg_' + String(p.gid)); if (pin) return { id: String(p.gid) }; throw new Error('หมดเวลาห้องนี้แล้ว เข้าเกมใหม่อีกครั้ง'); } return auth(p.token); };
   API.livePoll = function (p) {
-    var stu = auth(p.token), S = liveGet(p.pin), c = CacheService.getScriptCache(), q = S.cur >= 0 && S.cur < S.qs.length ? S.qs[S.cur] : null, mine = null, tm = lvLeft(S);
+    var stu = lvWho(p), S = liveGet(p.pin), c = CacheService.getScriptCache(), q = S.cur >= 0 && S.cur < S.qs.length ? S.qs[S.cur] : null, mine = null, tm = lvLeft(S);
     if (q) { var v = c.get('la_' + S.pin + '_' + S.cur + '_' + stu.id); if (v) mine = Number(v.split('|')[0]); }
     var out = { v: 2, phase: S.phase, title: S.title, cur: S.cur, n: S.qs.length, sec: S.sec, left: tm.left, ready: tm.ready,
-      q: q && S.phase !== 'lobby' ? { q: q.q, c: q.c, src: q.src, abcd: q.abcd } : null, mine: mine, score: S.scores[stu.id] || 0, streak: (S.streak || {})[stu.id] || 0 };
+      q: q && S.phase !== 'lobby' ? { q: q.q, c: q.c, src: q.src, abcd: q.abcd, img: q.img || '' } : null, mine: mine, score: S.scores[stu.id] || 0, streak: (S.streak || {})[stu.id] || 0 };
     if (S.phase === 'reveal' || S.phase === 'end') {
       var P = safe(c.get('lvp_' + S.pin)), board = lvBoard(S, P, 1000), i = -1;
       board.forEach(function (b, k) { if (b.id === stu.id) i = k; });
@@ -905,12 +908,26 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     return out;
   };
   API.liveAnswer = function (p) {
-    var stu = auth(p.token), S = liveGet(p.pin), qi = parseInt(p.qi, 10), ch = parseInt(p.c, 10);
+    var stu = lvWho(p), S = liveGet(p.pin), qi = parseInt(p.qi, 10), ch = parseInt(p.c, 10);
     if (S.phase !== 'q' || qi !== S.cur) throw new Error('หมดเวลาตอบข้อนี้แล้ว');
     var ms = Date.now() - S.t; if (ms < -300) throw new Error('ยังไม่เริ่มข้อนี้'); if (ms > S.sec * 1000 + 1500) throw new Error('หมดเวลาตอบข้อนี้แล้ว');
     var c = CacheService.getScriptCache(), k = 'la_' + S.pin + '_' + qi + '_' + stu.id;
     if (!c.get(k)) c.put(k, ch + '|' + Math.max(0, ms), TTL);
     return true;
+  };
+  /** เข้าเกมแบบไม่ต้องล็อกอิน (ผู้เล่นรับเชิญ) */
+  API.liveJoinGuest = function (p) {
+    var S = liveGet(p.pin); if (S.phase === 'end') throw new Error('เกมนี้จบแล้ว');
+    var nm = String(p.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (nm.length < 2) throw new Error('ตั้งชื่อเล่นอย่างน้อย 2 ตัวอักษร');
+    return locked(function () {
+      var c = CacheService.getScriptCache(), P = safe(c.get('lvp_' + S.pin)), names = {}, k = 2, base = nm;
+      Object.keys(P).forEach(function (id) { names[P[id]] = 1; });
+      while (names[nm + ' 👤']) nm = base + ' ' + (k++);
+      var gid = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+      P[gid] = nm + ' 👤'; c.put('lvp_' + S.pin, JSON.stringify(P), TTL); c.put('lvg_' + gid, S.pin, TTL);
+      return { pin: S.pin, title: S.title, gid: gid, name: P[gid] };
+    });
   };
   API.liveKick = function (p) {
     admin(p.token);
