@@ -721,6 +721,7 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
  *  • สร้างเกียรติบัตรใหม่ (ดึงชื่อ-ห้อง/โรงเรียน และคะแนนล่าสุด เลขที่และวันที่ออกเดิม QR ยังใช้ได้)
  *  • ติวสดแบบ Kahoot: นับถอยหลัง 3-2-1, โบนัสตอบถูกติดกัน, อันดับขึ้น/ลงรายข้อ, ชุดข้อสอบคู่ขนาน
  *    ชุด Hardcore / Echo70 / Beyond และเข้าเล่นแบบไม่ต้องล็อกอิน (ตั้งชื่อเล่น)
+ *  • ครูเปลี่ยนรูปในบทเรียนได้ทุกหน้า (เก็บไฟล์ใน Google Drive + แท็บ "รูปแทนที่")
  * วางเป็นไฟล์ใหม่ชื่อ TGeoPlus ต่อจาก Code.gs (ต้องอยู่ลำดับหลัง Code.gs)
  * สร้างแท็บใหม่ "งานที่มอบหมาย" ให้เองเมื่อใช้ครั้งแรก ไม่แก้ไขแท็บเดิม
  */
@@ -927,6 +928,54 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
       var gid = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
       P[gid] = nm + ' 👤'; c.put('lvp_' + S.pin, JSON.stringify(P), TTL); c.put('lvg_' + gid, S.pin, TTL);
       return { pin: S.pin, title: S.title, gid: gid, name: P[gid] };
+    });
+  };
+  /* ---------- 🖼️ ครูเปลี่ยนรูปในบทเรียน ---------- */
+  var IDEMO = typeof __mock !== 'undefined' || typeof DriveApp === 'undefined'; // โหมดทดลองบนเว็บ
+  var ISH = 'รูปแทนที่', IH = ['ตำแหน่งรูปเดิม (path)', 'File ID', 'ลิงก์รูปใหม่', 'ขนาด (กว้าง×สูง)', 'วันที่เปลี่ยน', 'หมายเหตุ'];
+  var ish = function () { var s = ss().getSheetByName(ISH); if (!s) { s = ss().insertSheet(ISH); s.getRange(1, 1, 1, IH.length).setValues([IH]); s.setFrozenRows(1); } return s; };
+  var irows = function () { var s = ish(), n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, IH.length).getValues(); };
+  var ipath = function (x) { var v = String(x || '').split('?')[0].replace(/^\.?\//, ''); if (!/^img\/[\w\-\/.]+\.(webp|png|jpe?g|gif|svg)$/i.test(v)) throw new Error('ตำแหน่งรูปไม่ถูกต้อง'); return v; };
+  var ifolder = function () {
+    var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('IMG_FOLDER');
+    if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+    var f = DriveApp.createFolder('TGeo รูปแทนที่ — ' + ss().getName()); pr.setProperty('IMG_FOLDER', f.getId()); return f;
+  };
+  /** สาธารณะ: รายการรูปที่ครูเปลี่ยนแล้ว { path: url } */
+  API.imgMap = function () {
+    var c = CacheService.getScriptCache(), v = c.get('imgmap'); if (v) return JSON.parse(v);
+    var m = {}; irows().forEach(function (r) { if (r[0] && r[2]) m[String(r[0])] = String(r[2]); });
+    var js = JSON.stringify(m); if (js.length < 90000) c.put('imgmap', js, 21600); return m;
+  };
+  API.adminImgList = function (p) { admin(p.token); return irows().filter(function (r) { return r[0]; }).map(function (r) { return { path: String(r[0]), url: String(r[2]), size: String(r[3]), at: fmt(r[4]), note: String(r[5] || '') }; }); };
+  API.adminImgSet = function (p) {
+    admin(p.token);
+    var path = ipath(p.path), mime = /^image\/(jpeg|png|webp)$/.test(p.mime) ? p.mime : 'image/jpeg', b64 = String(p.data || '').replace(/^data:[^,]+,/, '');
+    if (b64.length < 100) throw new Error('ไม่พบไฟล์รูป'); if (b64.length > 14e6) throw new Error('รูปใหญ่เกินไป (เกิน ~10 MB)');
+    var fid = '', url;
+    if (IDEMO) url = 'data:' + mime + ';base64,' + b64; // โหมดทดลอง
+    else {
+      var ext = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+      var file = ifolder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, path.replace(/[\/]/g, '_').replace(/\.\w+$/, '') + ext));
+      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { file.setTrashed(true); throw new Error('แชร์ไฟล์ใน Drive แบบ "ทุกคนที่มีลิงก์" ไม่ได้ (บัญชีโรงเรียนอาจปิดไว้) — ใช้บัญชี Gmail ส่วนตัวเป็นเจ้าของชีตแทน'); }
+      fid = file.getId(); url = 'https://lh3.googleusercontent.com/d/' + fid;
+    }
+    return locked(function () {
+      var s = ish(), r = findRow(s, path), row = [path, fid, url, clean(p.size || ''), new Date(), clean(p.note || '').slice(0, 200)];
+      if (r) { var old = String(r.values[1]); if (old && !IDEMO) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) {} } s.getRange(r.row, 1, 1, IH.length).setValues([row]); }
+      else s.appendRow(row);
+      CacheService.getScriptCache().remove('imgmap');
+      return { path: path, url: url, message: 'เปลี่ยนรูปแล้ว นักเรียนจะเห็นรูปใหม่เมื่อเปิดหน้าใหม่' };
+    });
+  };
+  API.adminImgReset = function (p) {
+    admin(p.token);
+    var path = ipath(p.path);
+    return locked(function () {
+      var s = ish(), r = findRow(s, path); if (!r) return { path: path, message: 'รูปนี้เป็นรูปเดิมอยู่แล้ว' };
+      var old = String(r.values[1]); if (old && !IDEMO) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) {} }
+      s.deleteRow(r.row); CacheService.getScriptCache().remove('imgmap');
+      return { path: path, message: 'คืนรูปเดิมแล้ว' };
     });
   };
   API.liveKick = function (p) {

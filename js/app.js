@@ -267,12 +267,108 @@ function call(action, payload, quiet) {
 }
 function sessionExpired() { TOKEN = null; ME = null; store('tgeo_token', null); toast('หมดเวลาใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง', 4000); showLogin(); }
 
+/* ---------- 🖼️ รูปแทนที่ (ครูเปลี่ยนรูปที่ชัดกว่าได้ทุกหน้า) ---------- */
+var IMGMAP = (function () { try { return JSON.parse(localStorage.getItem('tgeo_imgmap') || '{}'); } catch (e) { return {}; } })(), IMGEDIT = false;
+function imgKey(el) { var a = el.getAttribute('data-orig') || el.getAttribute('src') || ''; a = a.split('?')[0].replace(/^\.?\//, ''); return /^img\/.+\.(webp|png|jpe?g|gif|svg)$/i.test(a) ? a : ''; }
+function imgFix(root) {
+  $$('img', root || document).forEach(function (el) {
+    if (el.closest('#imgDlg')) return; var k = imgKey(el); if (!k) return;
+    if (!el.hasAttribute('data-orig')) el.setAttribute('data-orig', el.getAttribute('src'));
+    var want = IMGMAP[k] || el.getAttribute('data-orig');
+    if (el.getAttribute('src') !== want) { el.onerror = function () { if (el.getAttribute('src') !== el.getAttribute('data-orig')) el.setAttribute('src', el.getAttribute('data-orig')); }; if (IMGMAP[k]) el.referrerPolicy = 'no-referrer'; el.setAttribute('src', want); }
+    el.classList.toggle('imgnew', !!IMGMAP[k]);
+  });
+}
+function imgMapLoad() {
+  call('imgMap', {}, true).then(function (m) { if (!m || typeof m !== 'object') return; IMGMAP = m; try { localStorage.setItem('tgeo_imgmap', JSON.stringify(m)); } catch (e) {} imgFix(); }, function () {});
+}
+(function () {
+  var mo = new MutationObserver(function (ms) { var go = false; ms.forEach(function (m) { if (m.addedNodes.length) go = true; }); if (go) { imgFix(); imgEditBtn(); } });
+  var start = function () { mo.observe(document.body, { childList: true, subtree: true }); imgFix(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+/* ปุ่มลอย "แก้รูป" แสดงเฉพาะเมื่อครูเข้าสู่ระบบครูแล้ว */
+function imgEditBtn() {
+  var b = document.getElementById('imgEdBtn');
+  if (!ADM) { if (b) b.remove(); if (IMGEDIT) { IMGEDIT = false; document.body.classList.remove('imgedit'); } return; }
+  if (b) return;
+  b = document.createElement('button'); b.id = 'imgEdBtn'; b.className = 'no-print'; b.type = 'button';
+  b.innerHTML = '🖼️ แก้รูป'; b.title = 'โหมดเปลี่ยนรูป: แตะรูปใดก็ได้เพื่อเปลี่ยนเป็นรูปที่ชัดกว่า';
+  b.onclick = function () { IMGEDIT = !IMGEDIT; document.body.classList.toggle('imgedit', IMGEDIT); b.innerHTML = IMGEDIT ? '✅ เสร็จสิ้นการแก้รูป' : '🖼️ แก้รูป'; if (IMGEDIT) toast('แตะรูปที่ต้องการเปลี่ยน (รูปที่มีกรอบประ)', 3500); };
+  document.body.appendChild(b);
+}
+document.addEventListener('click', function (e) {
+  if (!IMGEDIT || !ADM) return;
+  if (e.target.closest && e.target.closest('#imgDlg,#imgEdBtn')) return;
+  var el = e.target.closest && e.target.closest('img');
+  if (!el && document.elementsFromPoint) el = document.elementsFromPoint(e.clientX, e.clientY).filter(function (x) { return x.tagName === 'IMG' && x.hasAttribute('data-orig'); })[0];
+  if (!el) return;
+  var k = imgKey(el); if (!k) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); imgDialog(el, k);
+}, true);
+function imgDialog(el, k) {
+  var old = document.getElementById('imgDlg'); if (old) old.remove();
+  var inLabel = !!el.closest('[data-w=label],.lfig,.lzone'), ow = el.naturalWidth, oh = el.naturalHeight, NEW = null;
+  var d = document.createElement('div'); d.id = 'imgDlg'; d.className = 'no-print';
+  d.innerHTML = '<div class="imgbox"><div class="row" style="justify-content:space-between"><b class="mitr">🖼️ เปลี่ยนรูป</b><button class="btn-ghost btn-sm" data-x>✕</button></div>' +
+    '<div class="small muted" style="word-break:break-all">' + esc(k) + (IMGMAP[k] ? ' • <b style="color:var(--ok)">เปลี่ยนแล้ว</b>' : ' • รูปเดิม') + '</div>' +
+    '<div class="imgcmp"><figure><img src="' + esc(el.getAttribute('src')) + '"><figcaption>ตอนนี้ ' + (ow ? ow + '×' + oh : '') + '</figcaption></figure><figure id="imgNewF" class="hide"><img id="imgNew"><figcaption id="imgNewC"></figcaption></figure></div>' +
+    (inLabel ? '<p class="small" style="color:var(--bad)">⚠️ รูปนี้มีป้ายคำตอบวางทับ ควรใช้รูปที่ครอปสัดส่วนเท่าเดิม ป้ายจะได้ตรงตำแหน่ง</p>' : '') +
+    '<p class="small" id="imgWarn" style="color:var(--bad)"></p>' +
+    '<label class="btn-ghost btn-sm imgpick">📤 เลือกรูปใหม่<input type="file" accept="image/*" id="imgFile" hidden></label> ' +
+    '<input id="imgNote" placeholder="หมายเหตุ (ไม่บังคับ) เช่น สแกนจากตำราหน้า 45" style="margin-top:8px">' +
+    '<div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end">' + (IMGMAP[k] ? '<button class="btn-ghost btn-sm" id="imgReset">↩️ คืนรูปเดิม</button>' : '') + '<button class="btn btn-sm" id="imgSave" disabled>💾 บันทึกรูปใหม่</button></div>' +
+    '<details class="small" style="margin-top:8px"><summary>📋 รูปที่เปลี่ยนแล้วทั้งหมด</summary><div id="imgList" class="muted">กำลังโหลด…</div></details></div>';
+  document.body.appendChild(d);
+  var close = function () { d.remove(); };
+  d.addEventListener('click', function (e) { if (e.target === d || e.target.hasAttribute('data-x')) close(); });
+  $('#imgFile', d).onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) return toast('เลือกไฟล์รูปภาพเท่านั้น');
+    var rd = new FileReader(); rd.onload = function () {
+      var im = new Image(); im.onload = function () {
+        var max = 2400, w = im.naturalWidth, h = im.naturalHeight, sc = Math.min(1, max / Math.max(w, h)), W = Math.round(w * sc), H = Math.round(h * sc);
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var x = cv.getContext('2d');
+        var png = /png|gif|svg/.test(f.type), mime = png ? 'image/png' : 'image/jpeg';
+        if (!png) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); }
+        x.drawImage(im, 0, 0, W, H);
+        var data = cv.toDataURL(mime, 0.92);
+        if (data.length > 9e6) { data = cv.toDataURL('image/jpeg', 0.8); mime = 'image/jpeg'; }
+        NEW = { data: data, mime: mime, size: W + '×' + H };
+        $('#imgNew', d).src = data; $('#imgNewF', d).classList.remove('hide');
+        $('#imgNewC', d).textContent = 'ใหม่ ' + W + '×' + H + ' • ' + Math.round(data.length * 0.75 / 1024) + ' KB';
+        var warn = [];
+        if (ow && oh && Math.abs((W / H) - (ow / oh)) / (ow / oh) > 0.04) warn.push('สัดส่วนรูปใหม่ต่างจากรูปเดิม' + (inLabel ? ' — ป้ายคำตอบอาจไม่ตรงตำแหน่ง' : ''));
+        if (ow && W < ow * 0.9) warn.push('รูปใหม่เล็กกว่ารูปเดิม อาจไม่ได้ชัดขึ้น');
+        $('#imgWarn', d).textContent = warn.length ? '⚠️ ' + warn.join(' • ') : '';
+        $('#imgSave', d).disabled = false;
+      }; im.src = rd.result;
+    }; rd.readAsDataURL(f);
+  };
+  $('#imgSave', d).onclick = function () {
+    if (!NEW) return; var b = this; b.disabled = true; b.textContent = 'กำลังอัปโหลด…';
+    call('adminImgSet', { token: ADM.token, path: k, data: NEW.data, mime: NEW.mime, size: NEW.size, note: $('#imgNote', d).value }).then(function (r) {
+      IMGMAP[k] = r.url; try { localStorage.setItem('tgeo_imgmap', JSON.stringify(IMGMAP)); } catch (e) {} imgFix(); toast('✅ ' + r.message, 4000); close();
+    }, function (e) { b.disabled = false; b.textContent = '💾 บันทึกรูปใหม่'; if (/ไม่รู้จัก|unknown/i.test(String(e))) toast('ต้องอัปเดตไฟล์ TGeoPlus ใน Apps Script ก่อน', 5000); });
+  };
+  if ($('#imgReset', d)) $('#imgReset', d).onclick = function () {
+    var b = this; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อยืนยัน'; return; }
+    call('adminImgReset', { token: ADM.token, path: k }).then(function (r) { delete IMGMAP[k]; try { localStorage.setItem('tgeo_imgmap', JSON.stringify(IMGMAP)); } catch (e) {} imgFix(); toast('↩️ ' + r.message); close(); });
+  };
+  $('details', d).addEventListener('toggle', function () {
+    if (!this.open || this.dataset.ok) return; this.dataset.ok = 1;
+    call('adminImgList', { token: ADM.token }, true).then(function (L) {
+      $('#imgList', d).innerHTML = L.length ? L.map(function (x) { return '<div class="imgli"><img src="' + esc(x.url) + '" referrerpolicy="no-referrer"><div><b>' + esc(x.path) + '</b><br>' + esc(x.size) + ' • ' + esc(x.at) + (x.note ? '<br>' + esc(x.note) : '') + '</div></div>'; }).join('') : 'ยังไม่มีรูปที่เปลี่ยน';
+    }, function () { $('#imgList', d).textContent = 'โหลดรายการไม่ได้'; });
+  });
+}
+
 /* ---------------- boot ---------------- */
 function boot() {
   if (window.TGEO_DEMO) $('#demo').classList.remove('hide');
   var h = location.hash;
   call('config', {}, true).then(function (c) {
-    CFG = c; $('#schoolFoot').textContent = c.schoolName;
+    CFG = c; $('#schoolFoot').textContent = c.schoolName; imgMapLoad();
     if (/^#verify=/.test(h)) return verifyView(decodeURIComponent(h.slice(8)));
     if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); return adminOpen(); }
     var lm = /^#live=(\d{4})/.exec(h); if (lm) { history.replaceState(null, '', location.pathname + location.search); store('tgeo_lvpend', lm[1]); }

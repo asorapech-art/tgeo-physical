@@ -13,6 +13,7 @@
   Sheet.prototype.getLastColumn = function () { var m = 0; this.d.forEach(function (r) { if (r) m = Math.max(m, r.length); }); return m; };
   Sheet.prototype.getRange = function (r, c, nr, nc) { return new Range(this, r, c, nr, nc); };
   Sheet.prototype.getDataRange = function () { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); };
+  Sheet.prototype.deleteRow = function (r) { this.d.splice(r - 1, 1); return this; };
   Sheet.prototype.appendRow = function (v) { this.d[this.getLastRow()] = v.slice(); return this; };
   ['setFrozenRows', 'setColumnWidth', 'autoResizeColumns', 'setTabColor'].forEach(function (k) { Sheet.prototype[k] = function () { return this; }; });
   var SS = { sheets: [new Sheet('Sheet1')], getSheetByName: function (n) { return this.sheets.filter(function (s) { return s.n === n; })[0] || null; },

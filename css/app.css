@@ -306,3 +306,17 @@ footer a{display:inline-block;padding:10px 4px;margin:-10px 0}
 .lvover:not(.lvbg):not(.lvok):not(.lvno){background:#f1f5f9}
 .lvimg{display:block;max-width:100%;max-height:34vh;margin:6px auto;border-radius:8px;background:#fff}
 .lvguestbtn{margin-top:14px;background:#fff!important;color:var(--brand)!important;font-weight:600}
+
+/* imged: teacher image replace */
+#imgEdBtn{position:fixed;left:12px;bottom:14px;z-index:9500;border:0;border-radius:999px;padding:10px 16px;background:var(--brand);color:#fff;font:600 14px Mitr,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+body.imgedit #imgEdBtn{background:#16a34a}
+body.imgedit img[data-orig]{outline:3px dashed #f59e0b;outline-offset:2px;cursor:copy!important}
+body.imgedit img[data-orig]:hover{outline-color:#dc2626;filter:brightness(1.05)}
+body.imgedit img.imgnew{outline-color:#16a34a}
+#imgDlg{position:fixed;inset:0;z-index:9600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+#imgDlg .imgbox{background:#fff;border-radius:14px;padding:16px;width:min(720px,100%);max-height:92vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#imgDlg .imgcmp{display:flex;gap:10px;margin:10px 0}#imgDlg figure{flex:1;margin:0;background:#f1f5f9;border-radius:8px;padding:6px;text-align:center}
+#imgDlg figure img{max-width:100%;max-height:36vh;object-fit:contain}#imgDlg figcaption{font-size:12px;color:#475569;margin-top:4px}
+#imgDlg .imgpick{display:inline-block;cursor:pointer}
+#imgDlg .imgli{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #e5e7eb}#imgDlg .imgli img{width:64px;height:48px;object-fit:cover;border-radius:4px;background:#f1f5f9}
+@media (max-width:520px){#imgDlg .imgcmp{flex-direction:column}}
