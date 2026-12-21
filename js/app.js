@@ -438,7 +438,7 @@ function boot() {
   if (window.TGEO_DEMO) $('#demo').classList.remove('hide');
   var h = location.hash;
   call('config', {}, true).then(function (c) {
-    CFG = c; $('#schoolFoot').textContent = c.schoolName; imgMapLoad();
+    CFG = c; $('#schoolFoot').textContent = c.schoolName; imgMapLoad(); fetch('content/mmtimg.json?v=' + ((window.TGEO_CONFIG || {}).version || '')).then(function (r) { return r.json(); }).then(function (m) { for (var k in m) EXIMG[k] = m[k]; }).catch(function () {});
     if (/^#verify=/.test(h)) return verifyView(decodeURIComponent(h.slice(8)));
     if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); return adminOpen(); }
     var lm = /^#live=(\d{4})/.exec(h); if (lm) { history.replaceState(null, '', location.pathname + location.search); store('tgeo_lvpend', lm[1]); }
@@ -1344,7 +1344,7 @@ function quizView(u, st) {
     });
     return;
   }
-  var li = parseInt(st.slice(1), 10) - 1, bank = u.lessons[li].exercise.map(function (q, i) { return { id: u.code + '-L' + (li + 1) + 'E' + i, q: q[0], c: q[1], a: q[2], e: q[3] || '' }; });
+  var li = parseInt(st.slice(1), 10) - 1, bank = u.lessons[li].exercise.map(function (q, i) { return { id: u.code + '-L' + (li + 1) + 'E' + i, q: q[0], c: q[1], a: q[2], e: q[3] || '', src: q[4] || '' }; });
   bank = shuffle(bank).map(function (q) { var ord = shuffle(q.c.map(function (_, i) { return i; })); return { id: q.id, q: q.q, src: q.src, e: q.e, abcd: false, c: ord.map(function (i) { return q.c[i]; }), a: ord.indexOf(q.a) }; });
   quizDraw(u, st, bank, 'แบบฝึกหัด ' + u.code + '.' + (li + 1) + ' ' + u.lessons[li].title, null);
 }
@@ -1730,7 +1730,7 @@ function adminLive() {
   var units = openUnits(), BK = { phy: 'ก', hum: 'ม', tec: 'ท' }[CERT_KIND] || 'ก';
   render(adminTabs('l') + '<div class="card"><h2>🎮 ติวสด (แบบ Kahoot)</h2><p class="small muted">นักเรียนเข้าเกมได้ 3 ทาง: กด 🎮 ติวสด แล้วใส่ PIN • สแกน QR บนจอ • หรือเล่นแบบไม่ล็อกอิน (ตั้งชื่อเล่น) • ตอบถูก 500–1,000 แต้ม (ยิ่งเร็วยิ่งได้มาก) + โบนัสตอบถูกติดกันสูงสุด +500</p>' +
     '<label>1) เลือกชุดข้อสอบ</label><select id="lvK"><option value="">— เลือกชุด —</option><option value="real">📘 ข้อสอบจริง TGeo 2567–2569</option><option value="para">🧩 ข้อสอบคู่ขนานประจำหน่วย</option><option value="unit">📝 แบบทดสอบประจำหน่วย</option>' +
-    '<option value="set:H">🔥 TGeo-Hardcore</option><option value="set:E1">📣 TGeo-Echo70 ชุด 1</option><option value="set:E2">📣 TGeo-Echo70 ชุด 2</option><option value="set:B1">🚀 TGeo-Beyond ชุด 1</option><option value="set:B2">🚀 TGeo-Beyond ชุด 2</option><option value="set:B3">🚀 TGeo-Beyond ชุด 3</option><option value="set:ALL">🎲 สุ่มรวมทุกชุด (Hardcore + Echo70 + Beyond)</option></select>' +
+    '<option value="set:H">🔥 TGeo-Hardcore</option><option value="set:E1">📣 TGeo-Echo70 ชุด 1</option><option value="set:E2">📣 TGeo-Echo70 ชุด 2</option><option value="set:B1">🚀 TGeo-Beyond ชุด 1</option><option value="set:B2">🚀 TGeo-Beyond ชุด 2</option><option value="set:B3">🚀 TGeo-Beyond ชุด 3</option><option value="set:M25">🖼️ TGeo MMT 2025 (ข้อสอบภาพ)</option><option value="set:ALL">🎲 สุ่มรวมทุกชุด (Hardcore + Echo70 + Beyond)</option></select>' +
     '<div id="lvSW" class="hide"><label>2) เลือกขอบเขต</label><select id="lvS"></select><div class="small muted" id="lvCnt"></div></div>' +
     '<div class="row" style="gap:10px"><label class="grow">จำนวนข้อ<select id="lvN"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><label class="grow">เวลาต่อข้อ<select id="lvT"><option value="10">10 วิ</option><option value="20" selected>20 วิ</option><option value="30">30 วิ</option><option value="45">45 วิ</option><option value="60">60 วิ</option><option value="90">90 วิ</option></select></label></div>' +
     '<label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" id="lvAuto" checked style="width:auto"> เฉลยอัตโนมัติเมื่อทุกคนตอบครบ</label>' +
