@@ -363,6 +363,76 @@ function imgDialog(el, k) {
   });
 }
 
+/* ---------- 🔈 กดฟังเสียงคำศัพท์ภาษาอังกฤษ (ทุกคำ ทุกหน้า) ---------- */
+var SAY = { on: (function () { try { return localStorage.getItem('tgeo_say') !== '0'; } catch (e) { return true; } })(), last: '', lastAt: 0, voice: null };
+var SAY_SKIP = 'script,style,textarea,input,select,option,svg,code,pre,.say,.enw,.no-say,.cert,#imgDlg,#imgEdBtn,.lzone,.lchip,.lpanel,.ltime,.glsay,.lvbar,.lvpin,.lvclock,.lvqr,[contenteditable],.hero h1,header,#demo,.pill';
+var SAY_STOP = /^(TGeo|PIN|QR|OK|PDF|PNG|ID|vs|etc|e\.g|i\.e|km|cm|mm|kg|m|s|et al|et|al|CC|BY|SA|CC BY|CC BY-SA|OurWorldinData|Wikimedia Commons|Wikimedia)$/i;
+var SAY_RE = /[A-Za-z][A-Za-z'’]*(?:(?:-| (?=[A-Za-z]))[A-Za-z][A-Za-z'’]*){0,5}/g;
+function sayOk(w) {
+  if (SAY_STOP.test(w)) return false;
+  var letters = w.replace(/[^A-Za-z]/g, '');
+  if (/^[A-Z]{2,6}s?$/.test(w)) return true; // อักษรย่อ เช่น GIS GPS UN
+  return letters.length >= 3 && /[a-z]/.test(w);
+}
+function sayVoice() {
+  if (SAY.voice || !window.speechSynthesis) return SAY.voice;
+  var V = speechSynthesis.getVoices() || [];
+  SAY.voice = V.filter(function (v) { return /^en-US/i.test(v.lang) && /Google|Samantha|Microsoft (Aria|Jenny|Zira)/i.test(v.name); })[0] || V.filter(function (v) { return /^en-US/i.test(v.lang); })[0] || V.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
+  return SAY.voice;
+}
+if (window.speechSynthesis) { try { speechSynthesis.onvoiceschanged = function () { SAY.voice = null; sayVoice(); }; } catch (e) {} }
+function sayEn(t, el) {
+  if (!window.speechSynthesis) return toast('อุปกรณ์นี้อ่านออกเสียงไม่ได้');
+  var now = Date.now(), slow = SAY.last === t && now - SAY.lastAt < 4000; SAY.last = t; SAY.lastAt = now;
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = slow ? 0.55 : 0.9; var v = sayVoice(); if (v) u.voice = v;
+  if (el) { el.classList.add('on'); u.onend = u.onerror = function () { el.classList.remove('on'); }; setTimeout(function () { el.classList.remove('on'); }, 6000); }
+  speechSynthesis.speak(u);
+  if (slow) toast('🐢 อ่านช้าลง', 1200);
+}
+function sayWrap(root) {
+  if (!SAY.on || !root || !window.speechSynthesis) return;
+  var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+    if (!n.nodeValue || !/[A-Za-z]{2}/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+    var p = n.parentElement; if (!p || p.closest(SAY_SKIP)) return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT; } }), list = [], n;
+  while ((n = tw.nextNode())) list.push(n);
+  list.forEach(function (node) {
+    var s = node.nodeValue, out = [], last = 0, m, any = false; SAY_RE.lastIndex = 0;
+    while ((m = SAY_RE.exec(s))) {
+      var w = m[0].replace(/[-'’]+$/, '').replace(/\s+(CC|BY|SA)(\s.*)?$/, ''); if (!w || !sayOk(w)) continue;
+      var pre = s.charAt(m.index - 1), post = s.charAt(m.index + w.length);
+      if (/[\w@.\/:]/.test(pre) || /[@\/:]/.test(post) || /^(www|http)/i.test(w)) continue; // ข้ามลิงก์ อีเมล ชื่อไฟล์
+      out.push(document.createTextNode(s.slice(last, m.index)));
+      var sp = document.createElement('span'); sp.className = 'enw'; sp.textContent = w; out.push(sp);
+      var b = document.createElement('span'); b.className = 'say'; b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0'); b.setAttribute('aria-label', 'ฟังเสียง ' + w); b.title = 'ฟังเสียง: ' + w + ' (แตะซ้ำ = อ่านช้า)'; b.dataset.say = w; b.textContent = '🔈'; out.push(b);
+      last = m.index + w.length; any = true;
+    }
+    if (!any) return;
+    out.push(document.createTextNode(s.slice(last)));
+    var f = document.createDocumentFragment(); out.forEach(function (x) { if (x.nodeType !== 3 || x.nodeValue) f.appendChild(x); });
+    node.parentNode.replaceChild(f, node);
+  });
+}
+window.sayToggle = function () { sayToggle(); }; window.sfxToggle = window.sfxToggle || function () { sfxToggle(); };
+function sayUnwrap() { $$('.say').forEach(function (b) { b.remove(); }); $$('.enw').forEach(function (w) { w.replaceWith(document.createTextNode(w.textContent)); }); document.body.normalize(); }
+function sayToggle() { SAY.on = !SAY.on; try { localStorage.setItem('tgeo_say', SAY.on ? '1' : '0'); } catch (e) {} if (SAY.on) sayWrap(document.body); else sayUnwrap(); $$('.saybtn').forEach(function (b) { b.textContent = SAY.on ? '🔈 ฟังศัพท์: เปิด' : '🔇 ฟังศัพท์: ปิด'; }); toast(SAY.on ? 'แตะ 🔈 หลังคำภาษาอังกฤษเพื่อฟังเสียง' : 'ซ่อนปุ่มฟังศัพท์แล้ว'); }
+['click', 'keydown'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    var b = e.target.closest && e.target.closest('.say'); if (!b) return;
+    if (ev === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); sayEn(b.dataset.say, b);
+  }, true);
+});
+['mousedown', 'pointerdown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('.say')) e.stopPropagation(); }, true); });
+(function () {
+  var q = [], t = null;
+  var run = function () { t = null; var L = q; q = []; L.forEach(function (el) { if (el.isConnected) sayWrap(el); }); };
+  var mo = new MutationObserver(function (ms) { if (!SAY.on) return; ms.forEach(function (m) { m.addedNodes.forEach(function (x) { if (x.nodeType === 1 && !x.classList.contains('say') && !x.classList.contains('enw')) q.push(x); else if (x.nodeType === 3 && x.parentElement && !x.parentElement.closest('.enw')) q.push(x.parentElement); }); }); if (q.length && !t) t = setTimeout(run, 60); });
+  var start = function () { mo.observe(document.body, { childList: true, subtree: true }); sayWrap(document.body); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
 /* ---------------- boot ---------------- */
 function boot() {
   if (window.TGEO_DEMO) $('#demo').classList.remove('hide');
@@ -506,7 +576,7 @@ function goHome() {
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:64px;height:64px"><b style="width:50px;height:50px;font-size:15px">Lv.' + g.level + '</b></div><div class="grow"><div class="row" style="gap:6px 10px"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b><span class="pill">🔥 ' + g.streak + ' วันต่อเนื่อง</span></div><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
       '<details class="bdg"><summary><span class="grow">🏅 ป้ายรางวัล <b>' + g.badges.length + '/' + BADGES.length + '</b> <span class="got1">' + BADGES.filter(function (b) { return g.got[b[0]]; }).map(function (b) { return b[1]; }).join('') + '</span></span><span class="chev" aria-hidden="true">▾</span></summary>' +
       '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '"><span>' + b[1] + '</span><b>' + esc(b[2]) + '</b><small>' + esc(b[3]) + '</small></div>'; }).join('') + '</div></details>' +
-      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
+      '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + '<button class="btn-ghost btn-sm saybtn" onclick="sayToggle()">' + (SAY.on ? '🔈 ฟังศัพท์: เปิด' : '🔇 ฟังศัพท์: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
   dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind(); assignLoad(); liveAutoJoin();

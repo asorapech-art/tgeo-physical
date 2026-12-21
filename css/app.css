@@ -320,3 +320,10 @@ body.imgedit img.imgnew{outline-color:#16a34a}
 #imgDlg .imgpick{display:inline-block;cursor:pointer}
 #imgDlg .imgli{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #e5e7eb}#imgDlg .imgli img{width:64px;height:48px;object-fit:cover;border-radius:4px;background:#f1f5f9}
 @media (max-width:520px){#imgDlg .imgcmp{flex-direction:column}}
+
+/* say: English pronunciation buttons */
+.say{display:inline-block;font-size:.78em;line-height:1;margin:0 1px 0 2px;padding:1px 2px;border-radius:6px;cursor:pointer;opacity:.7;vertical-align:.05em;user-select:none;-webkit-user-select:none;transition:transform .15s,opacity .15s}
+.say:hover,.say:focus{opacity:1;background:rgba(0,0,0,.06);outline:none}.say.on{opacity:1;animation:saypulse .6s ease infinite}
+@keyframes saypulse{50%{transform:scale(1.35)}}
+.lvbg .say,.lvok .say,.lvno .say,.lvtile .say{filter:brightness(2)}
+@media print{.say{display:none!important}}
