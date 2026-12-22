@@ -355,3 +355,7 @@ body.exam-on header{display:none}
 .exform2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .exstat{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.exstat div{background:#f5ede2;border-radius:12px;padding:8px;text-align:center}.exstat b{display:block;font:600 20px Mitr,sans-serif}.exstat small{font-size:13px}
 .exbank{border-bottom:1px solid var(--line);padding:10px 0}
+.exbank{border-bottom:1px solid var(--line);padding:10px 0}
+.exgrp summary{cursor:pointer;list-style:none}.exgrp summary::-webkit-details-marker{display:none}
+.exsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.exset{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#eef2ff;border:1.5px solid #c7d2fe;border-radius:14px;padding:10px 12px;color:var(--ink)}.exset b{font:500 16px Mitr,sans-serif}.exset small{font-size:13px;color:var(--muted)}

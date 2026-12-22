@@ -45,7 +45,16 @@
     return { id: String(r[0]), title: String(r[1]), set: String(r[2]), cat: String(r[3] || ''), count: num(r[4]), minutes: num(r[5]) || 60, open: T(r[6]), close: T(r[7]), attempts: num(r[8]) || 1,
       shuffleQ: bool(r[9], true), shuffleO: bool(r[10], true), fullscreen: bool(r[11], true), maxLeave: r[12] === '' ? 3 : num(r[12]), show: String(r[13] || 'score'), target: String(r[14] || 'all'), key: String(r[15] || ''), pass: num(r[16]) || 60, status: String(r[17] || 'ปิด'), note: String(r[18] || '') };
   };
-  var findRound = function (id) { var L = rows(RD, RH); for (var i = 0; i < L.length; i++) if (String(L[i][0]) === String(id)) return { row: i + 2, r: L[i], v: roundView(L[i]) }; return null; };
+  /* ชุดฝึกอัตโนมัติ: ทุกชุดในคลังเปิดให้นักเรียนสอบได้ทันที (ครูปรับค่าได้ในหน้าครู) */
+  var AUTO_DEF = { on: true, show: 'answer', fullscreen: true, maxLeave: 3, perQ: 1.2, cap: 150, attempts: 0 };
+  var autoCfg = function () { var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('exam_auto') || '{}'); } catch (e) {} var o = {}; Object.keys(AUTO_DEF).forEach(function (k) { o[k] = c[k] === undefined ? AUTO_DEF[k] : c[k]; }); return o; };
+  var setCounts = function () { var m = {}; bankAll().forEach(function (b) { if (!approved(b.r)) return; setsOf(b.r).forEach(function (x) { m[x] = (m[x] || 0) + 1; }); }); return m; };
+  var autoRow = function (name, size, a) {
+    var m = /สุ่ม\s*(\d+)/.exec(name), cnt = m ? Number(m[1]) : (size > a.cap ? a.cap : 0), n = cnt || size;
+    return ['S:' + name, name, name, '', n, Math.max(5, Math.round(n * a.perQ)), '', '', a.attempts > 0 ? a.attempts : 999, true, true, !!a.fullscreen, num(a.maxLeave), a.show, 'all', '', 60, 'เปิด', 'ชุดฝึกเปิดอัตโนมัติ • ' + (cnt ? 'สุ่ม ' + n + ' ข้อจาก ' + size + ' ข้อ' : n + ' ข้อ') + ' • สอบซ้ำได้', ''];
+  };
+  var autoRounds = function () { var a = autoCfg(); if (!a.on) return []; var m = setCounts(); return Object.keys(m).sort().map(function (k) { return autoRow(k, m[k], a); }); };
+  var findRound = function (id) { if (String(id).indexOf('S:') === 0) { var a = autoCfg(), nm = String(id).slice(2), m = setCounts(); if (!a.on || !m[nm]) return null; var ar = autoRow(nm, m[nm], a); return { row: 0, r: ar, v: roundView(ar), auto: true }; } var L = rows(RD, RH); for (var i = 0; i < L.length; i++) if (String(L[i][0]) === String(id)) return { row: i + 2, r: L[i], v: roundView(L[i]) }; return null; };
   var sessAll = function () { return rows(RS, SH2).map(function (r, i) { return { row: i + 2, r: r }; }).filter(function (x) { return x.r[0] !== ''; }); };
   var findSess = function (id) { var L = sessAll(); for (var i = 0; i < L.length; i++) if (String(L[i].r[0]) === String(id)) return L[i]; return null; };
   var putSess = function (x) { tab(RS, SH2).getRange(x.row, 1, 1, SH2.length).setValues([x.r]); };
@@ -87,13 +96,13 @@
     var stu = auth(p.token), me = stuInfo(stuRow(stu.id), stu), now = Date.now();
     sweep();
     var mine = sessAll().filter(function (x) { return sid(x.r[2]) === me.id; });
-    return rows(RD, RH).filter(function (r) { return r[0] !== '' && String(r[17]) !== 'ซ่อน'; }).map(roundView).filter(function (rd) { return rd.status === 'เปิด' && eligible(rd, me); }).map(function (rd) {
+    return rows(RD, RH).filter(function (r) { return r[0] !== '' && String(r[17]) !== 'ซ่อน'; }).concat(autoRounds()).map(roundView).filter(function (rd) { return rd.status === 'เปิด' && eligible(rd, me); }).map(function (rd) {
       var my = mine.filter(function (x) { return String(x.r[1]) === rd.id; }), active = my.filter(function (x) { return String(x.r[8]) === 'กำลังสอบ'; })[0];
       var done = my.filter(function (x) { return String(x.r[8]) !== 'กำลังสอบ'; }), best = null;
       done.forEach(function (x) { if (best === null || num(x.r[11]) > best) best = num(x.r[11]); });
       return { id: rd.id, title: rd.title, minutes: rd.minutes, count: rd.count, open: rd.open, close: rd.close, state: stateOf(rd, now), attempts: rd.attempts, used: my.length, active: !!active, needKey: !!rd.key, fullscreen: rd.fullscreen, maxLeave: rd.maxLeave, note: rd.note,
-        best: rd.show === 'none' ? null : best, last: done.length ? String(done[done.length - 1].r[0]) : '' };
-    }).sort(function (a, b) { return (a.state === 'open' ? 0 : 1) - (b.state === 'open' ? 0 : 1) || b.open - a.open; });
+        auto: rd.id.indexOf('S:') === 0, best: rd.show === 'none' ? null : best, last: done.length ? String(done[done.length - 1].r[0]) : '' };
+    }).sort(function (a, b) { return (a.auto ? 1 : 0) - (b.auto ? 1 : 0) || (a.state === 'open' ? 0 : 1) - (b.state === 'open' ? 0 : 1) || b.open - a.open; });
   };
   API.examStart = function (p) {
     var stu = auth(p.token), me = stuInfo(stuRow(stu.id), stu), now = Date.now();
@@ -329,5 +338,14 @@
     admin(p.token); var a = API.adminExamAnalysis(p);
     return locked(function () { bankCache = null; var s = tab(BK, BH), m = {}, c = 0; a.items.forEach(function (it) { m[it.id] = it; });
       bankAll().forEach(function (b) { var it = m[String(b.r[0])]; if (it) { s.getRange(b.row, 19, 1, 4).setValues([[it.p, it.r, it.n, new Date()]]); c++; } }); bankCache = null; return 'บันทึกค่า p, r ลงคลัง ' + c + ' ข้อ'; });
+  };
+  /* ---------------- ครู: ชุดฝึกอัตโนมัติ ---------------- */
+  API.adminExamAuto = function (p) {
+    admin(p.token); bankCache = null; sweep();
+    if (p.cfg) { var c = p.cfg, o = { on: !!c.on, show: /^(none|score|answer)$/.test(c.show) ? c.show : 'answer', fullscreen: !!c.fullscreen, maxLeave: Math.max(0, num(c.maxLeave)), perQ: Math.max(0.3, Math.min(5, num(c.perQ) || 1.2)), cap: Math.max(10, num(c.cap) || 150), attempts: Math.max(0, num(c.attempts)) };
+      PropertiesService.getScriptProperties().setProperty('exam_auto', JSON.stringify(o)); }
+    var cnt = {}; sessAll().forEach(function (x) { var k = String(x.r[1]); if (k.indexOf('S:') !== 0) return; cnt[k] = cnt[k] || { n: 0, live: 0 }; cnt[k].n++; if (String(x.r[8]) === 'กำลังสอบ') cnt[k].live++; });
+    var a = autoCfg(), m = setCounts();
+    return { cfg: a, sets: Object.keys(m).sort().map(function (k) { var v = roundView(autoRow(k, m[k], a)); v.size = m[k]; v.taken = (cnt[v.id] || {}).n || 0; v.live = (cnt[v.id] || {}).live || 0; v.state = a.on ? 'open' : 'closed'; return v; }) };
   };
 })();
