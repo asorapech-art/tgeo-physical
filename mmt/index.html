@@ -69,7 +69,7 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
   var AC = null; function tone(f, d, at) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
   function snd(ok) { if (ok) { tone(660, .12); tone(880, .18, .08); } else { tone(220, .25); tone(180, .3, .18); } }
   function pool() { return D.items.filter(function (it) { return (REVIEW || it.conf !== 'r') && (ST.set === 'all' || it.set === ST.set) && (ST.book === 'all' || it.b === ST.book); }); }
-  function letters(it) { return D.sets[it.set].lang === 'th' ? 'กขคง' : 'ABCD'; }
+  function letters(it) { return D.sets[it.set].labels || 'ABCD'; }
 
   function home() {
     clearInterval(RUN && RUN.tk); RUN = null;
@@ -135,7 +135,7 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
     $('#cp').onclick = function () { var t = ['ชุด\tข้อ\tเฉลยร่าง\tความมั่นใจ\tหน่วย'].concat(D.items.map(function (it) { return D.sets[it.set].title + '\t' + it.n + '\t' + letters(it)[it.a] + '\t' + CONF[it.conf] + '\t' + BOOK[it.b].name + ' ' + it.u; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { $('#cp').textContent = '✔ คัดลอกแล้ว'; }); };
   }
   if (DEMO) $('#hubLink').href = '../hub/?demo';
-  fetch('mmt.json?v=20261222b').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
+  fetch('mmt.json?v=20261222c').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
 })();
 </script>
 </body>
