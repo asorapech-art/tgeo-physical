@@ -327,3 +327,31 @@ body.imgedit img.imgnew{outline-color:#16a34a}
 @keyframes saypulse{50%{transform:scale(1.35)}}
 .lvbg .say,.lvok .say,.lvno .say,.lvtile .say{filter:brightness(2)}
 @media print{.say{display:none!important}}
+
+/* ห้องสอบออนไลน์ */
+.f6{background:linear-gradient(150deg,#1e3a8a,#0f1f4d)}
+.exrules li{margin:4px 0}
+.exbar{position:sticky;top:0;z-index:30;display:flex;gap:12px;align-items:center;background:#1f2933;color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.exbar .small{opacity:.85}
+.exclock{background:#fff;color:#1f2933;border-radius:12px;padding:6px 12px;font:600 22px Mitr,sans-serif;white-space:nowrap}
+.exclock.low{background:#fee2e2;color:#b91c1c;animation:exPulse 1s infinite}
+@keyframes exPulse{50%{transform:scale(1.05)}}
+.exqt{font-size:19px;line-height:1.7;margin:10px 0}
+.eximg{display:block;max-width:100%;max-height:62vh;margin:8px auto;border-radius:10px;-webkit-user-drag:none}
+.exopts{display:grid;gap:8px}
+.exopt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font-size:17px;width:100%}
+.exopt .exl{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f5ede2;font-weight:700}
+.exopt.on{border-color:#1e3a8a;background:#eef2ff}.exopt.on .exl{background:#1e3a8a;color:#fff}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.exgrid button{height:40px;border-radius:10px;background:#f1f5f9;color:var(--ink);border:2px solid transparent;font-weight:600;position:relative}
+.exgrid button.a{background:#1e3a8a;color:#fff}.exgrid button.cur{border-color:#f59e0b}.exgrid button.f::after{content:"🚩";position:absolute;top:-8px;right:-4px;font-size:12px}
+.exwall{position:fixed;inset:0;z-index:9000;background:#0f172acc;display:grid;place-items:center;padding:16px}
+#exWm{position:fixed;inset:-20%;z-index:8000;pointer-events:none;display:flex;flex-wrap:wrap;gap:60px 80px;transform:rotate(-24deg);opacity:.07;font:600 20px Sarabun,sans-serif;color:#000;overflow:hidden}
+body.exam-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.exam-on header{display:none}
+@media print{body.exam-on *{display:none!important}}
+.exrev.ok{border-left:6px solid var(--ok)}.exrev.no{border-left:6px solid var(--bad)}
+.exexp{white-space:pre-line;background:#f8fafc;border-radius:10px;padding:10px;margin-top:6px}
+.exform2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
+.exstat{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.exstat div{background:#f5ede2;border-radius:12px;padding:8px;text-align:center}.exstat b{display:block;font:600 20px Mitr,sans-serif}.exstat small{font-size:13px}
+.exbank{border-bottom:1px solid var(--line);padding:10px 0}

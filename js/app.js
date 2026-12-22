@@ -440,6 +440,7 @@ function boot() {
   call('config', {}, true).then(function (c) {
     CFG = c; $('#schoolFoot').textContent = c.schoolName; imgMapLoad(); fetch('content/mmtimg.json?v=' + ((window.TGEO_CONFIG || {}).version || '')).then(function (r) { return r.json(); }).then(function (m) { for (var k in m) EXIMG[k] = m[k]; }).catch(function () {});
     if (/^#verify=/.test(h)) return verifyView(decodeURIComponent(h.slice(8)));
+    if (h === '#exam') { history.replaceState(null, '', location.pathname + location.search); store('tgeo_expend', '1'); }
     if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); return adminOpen(); }
     var lm = /^#live=(\d{4})/.exec(h); if (lm) { history.replaceState(null, '', location.pathname + location.search); store('tgeo_lvpend', lm[1]); }
     var t = load('tgeo_token');
@@ -547,6 +548,7 @@ function game() {
 
 /* ---------------- home ---------------- */
 function goHome() {
+  if (EX) return exDraw();
   liveStop();
   if (!ME) return showLogin();
   saveSnap(); bankSync();
@@ -572,14 +574,15 @@ function goHome() {
       '<button class="feat f2" id="bLv"><span class="fi">🎮</span><b>ติวสด</b><small>ใส่ PIN แข่งกับเพื่อนในห้อง</small></button>' +
       '<button class="feat f3" id="bBk"><span class="fi">🔁</span><b>คลังข้อที่ผิด</b><small>' + (function () { var b = bankStats(); return b.due ? '<span class="due">' + b.due + ' ข้อถึงรอบทบทวน</span>' : b.total ? b.total + ' ข้อในคลัง' : 'ทบทวนข้อที่เคยพลาด'; })() + '</small></button>' +
       '<button class="feat f4" id="bGl"><span class="fi">📖</span><b>คลังศัพท์ ไทย–อังกฤษ</b><small>ค้นหา • แฟลชการ์ด • จับคู่ศัพท์</small></button>' +
-      '<button class="feat f5" id="bMq"><span class="fi">🗺️</span><b>แผนที่ปริศนา</b><small>แตะตำแหน่งบนแผนที่ ยิ่งใกล้ยิ่งได้คะแนน</small></button></div>' +
+      '<button class="feat f5" id="bMq"><span class="fi">🗺️</span><b>แผนที่ปริศนา</b><small>แตะตำแหน่งบนแผนที่ ยิ่งใกล้ยิ่งได้คะแนน</small></button>' +
+      '<button class="feat f6" id="bEx"><span class="fi">🧑‍💻</span><b>ห้องสอบออนไลน์</b><small>สอบจริง จับเวลา ครูคุมสอบสด</small></button></div>' +
     '<div class="card"><div class="lv"><div class="ring" style="--p:' + (g.points % 100) + ';width:64px;height:64px"><b style="width:50px;height:50px;font-size:15px">Lv.' + g.level + '</b></div><div class="grow"><div class="row" style="gap:6px 10px"><b class="mitr" style="font-size:20px">⭐ ' + g.points + ' แต้ม</b><span class="pill">🔥 ' + g.streak + ' วันต่อเนื่อง</span></div><div class="bar" style="margin-top:6px"><i style="width:' + (g.points % 100) + '%"></i></div><small class="muted">อีก ' + (g.next - g.points) + ' แต้มถึงเลเวล ' + (g.level + 1) + '</small></div></div>' +
       '<details class="bdg"><summary><span class="grow">🏅 ป้ายรางวัล <b>' + g.badges.length + '/' + BADGES.length + '</b> <span class="got1">' + BADGES.filter(function (b) { return g.got[b[0]]; }).map(function (b) { return b[1]; }).join('') + '</span></span><span class="chev" aria-hidden="true">▾</span></summary>' +
       '<div class="badges">' + BADGES.map(function (b) { return '<div class="badge ' + (g.got[b[0]] ? 'got' : '') + '"><span>' + b[1] + '</span><b>' + esc(b[2]) + '</b><small>' + esc(b[3]) + '</small></div>'; }).join('') + '</div></details>' +
       '<div class="quick"><button class="btn-ghost" id="bLb">🏆 กระดานคะแนน</button><button class="btn-ghost" id="bTk">📎 ใบงานของฉัน</button><button class="btn-ghost" id="bCt">🏅 เกียรติบัตร</button><button class="btn-ghost" id="bPw">🔑 เปลี่ยนรหัสผ่าน</button><button class="btn-ghost sfxbtn" onclick="sfxToggle()">' + (SFX.on ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด') + '</button>' + '<button class="btn-ghost btn-sm saybtn" onclick="sayToggle()">' + (SAY.on ? '🔈 ฟังศัพท์: เปิด' : '🔇 ฟังศัพท์: ปิด') + '</button>' + pwaButtons() + '</div></div>' +
     '<h2 style="margin-top:8px">📘 ' + esc(CFG.courseName) + '</h2>' + chapters);
   $$('[data-unit]').forEach(function (b) { b.onclick = function () { openUnit(b.dataset.unit); }; });
-  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind(); assignLoad(); liveAutoJoin();
+  dailyBind(); $('#bMk').onclick = mockMenu; $('#bLv').onclick = liveJoinView; $('#bBk').onclick = bankView; $('#bGl').onclick = glossaryView; $('#bMq').onclick = mapQuizView; $('#bEx').onclick = examList; $('#bLb').onclick = leaderboard; $('#bTk').onclick = myTasks; $('#bCt').onclick = myCerts; $('#bPw').onclick = changePw; pwaBind(); assignLoad(); liveAutoJoin(); if (load('tgeo_expend')) { store('tgeo_expend', null); examList(); }
 }
 
 /* ---------------- unit map ---------------- */
@@ -1844,6 +1847,293 @@ function liveHostDraw(s, stage, fresh) {
   if ($('#lvCopy')) $('#lvCopy').onclick = function () { var t = ['อันดับ\tชื่อ\tคะแนน'].concat(s.board.map(function (b) { return b.rank + '\t' + b.name + '\t' + b.score; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }); };
 }
 
+/* ---------------- 🧑‍💻 ห้องสอบออนไลน์ (แบบ NR E-Testing) ---------------- */
+var EX = null;
+function exImgUrl(u) { u = String(u || '').trim(); var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([\w-]{20,})/.exec(u); return m ? 'https://lh3.googleusercontent.com/d/' + m[1] : u; }
+function exTime(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2); }
+function exDT(t) { if (!t) return '-'; var d = new Date(t); return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' น.'; }
+function examList() {
+  if (!ME) return showLogin();
+  call('examList', {}).then(function (L) {
+    var st = { open: ['เปิดสอบอยู่', 'done'], soon: ['ยังไม่เปิด', 'soon'], ended: ['ปิดแล้ว', 'soon'], closed: ['ปิด', 'soon'] };
+    render('<div class="card"><div class="row"><h2 class="grow" style="margin:0">🧑‍💻 ห้องสอบออนไลน์</h2><button class="btn-ghost btn-sm" id="exBack">← หน้าหลัก</button></div><p class="muted small" style="margin:6px 0 0">สอบด้วยบัญชีนี้ (' + esc(ME.first) + ') • ระหว่างสอบห้ามสลับแท็บหรือออกจากหน้าจอ ระบบบันทึกทุกครั้ง</p></div>' +
+      (L.length ? L.map(function (r) {
+        var s = st[r.state] || st.closed, left = r.attempts - r.used, can = r.active || (r.state === 'open' && left > 0);
+        return '<div class="card exround"><div class="row"><b class="grow mitr" style="font-size:19px">' + esc(r.title) + '</b><span class="pill ' + s[1] + '">' + s[0] + '</span></div>' +
+          '<div class="small muted">⏱ ' + r.minutes + ' นาที • ' + (r.count ? r.count + ' ข้อ' : 'ทั้งชุด') + ' • สอบได้ ' + r.attempts + ' ครั้ง (ใช้ไป ' + r.used + ')' + (r.fullscreen ? ' • 🖥️ เต็มจอ' : '') + (r.maxLeave ? ' • ออกนอกหน้าได้ไม่เกิน ' + r.maxLeave + ' ครั้ง' : '') + '<br>เปิด ' + exDT(r.open) + ' • ปิด ' + exDT(r.close) + '</div>' +
+          (r.note ? '<p class="small" style="white-space:pre-line;margin:6px 0">' + esc(r.note) + '</p>' : '') +
+          (r.best !== null && r.best !== undefined ? '<div class="small">คะแนนดีที่สุด <b>' + r.best + '%</b>' + (r.last ? ' • <a href="#" data-res="' + esc(r.last) + '">ดูผลล่าสุด</a>' : '') + '</div>' : (r.last ? '<div class="small"><a href="#" data-res="' + esc(r.last) + '">ดูผลล่าสุด</a></div>' : '')) +
+          (can ? '<button class="btn" style="margin-top:10px" data-go="' + esc(r.id) + '">' + (r.active ? '▶ สอบต่อ' : '📝 เริ่มสอบ') + '</button>' : '') + '</div>';
+      }).join('') : '<div class="card muted">ยังไม่มีรอบสอบที่เปิดให้คุณ</div>'));
+    $('#exBack').onclick = goHome;
+    $$('[data-go]').forEach(function (b) { b.onclick = function () { examRules(L.filter(function (r) { return r.id === b.dataset.go; })[0]); }; });
+    $$('[data-res]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); call('examResult', { sid: a.dataset.res }).then(exResult); }; });
+  });
+}
+function examRules(r) {
+  var fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  render('<div class="card" style="max-width:640px;margin:0 auto"><h2>📋 ก่อนเริ่มสอบ: ' + esc(r.title) + '</h2><ul class="exrules">' +
+    '<li>เวลา <b>' + r.minutes + ' นาที</b> นับต่อเนื่องแม้ปิดหน้าเว็บ ระบบบันทึกคำตอบอัตโนมัติ เข้ามาสอบต่อได้</li>' +
+    (r.fullscreen ? '<li>ต้องสอบใน <b>โหมดเต็มจอ</b>' + (fsOk ? '' : ' (เครื่องนี้ไม่รองรับ ระบบจะบันทึกไว้)') + '</li>' : '') +
+    '<li>ห้ามสลับแท็บ สลับแอป หรือย่อหน้าจอ' + (r.maxLeave ? ' ถ้าออกนอกหน้าเกิน <b>' + r.maxLeave + ' ครั้ง</b> ระบบจะส่งข้อสอบให้ทันที' : ' ระบบบันทึกทุกครั้งให้ครูเห็น') + '</li>' +
+    '<li>คัดลอก วาง คลิกขวา และพิมพ์หน้าจอถูกปิดไว้ หน้าจอมีลายน้ำชื่อของคุณ</li><li>หมดเวลาแล้วระบบส่งให้อัตโนมัติ</li></ul>' +
+    (r.needKey && !r.active ? '<label>รหัสห้องสอบ (ครูบอกในห้อง)</label><input id="exKey" autocapitalize="characters" autocomplete="off">' : '') +
+    '<label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" id="exOk" style="width:auto"> ข้าพเจ้าจะทำข้อสอบด้วยตนเองอย่างซื่อสัตย์</label>' +
+    '<div class="row" style="margin-top:14px"><button class="btn" id="exGo">' + (r.active ? '▶ สอบต่อ' : '📝 เริ่มทำข้อสอบ') + '</button><button class="btn-ghost" id="exNo">ยกเลิก</button></div></div>');
+  $('#exNo').onclick = examList;
+  $('#exGo').onclick = function () {
+    if (!$('#exOk').checked) return toast('ติ๊กยืนยันก่อนเริ่มสอบ');
+    if (r.fullscreen) exFsEnter();
+    call('examStart', { roundId: r.id, key: $('#exKey') ? $('#exKey').value : '', device: navigator.userAgent.slice(0, 110) }).then(examRun, function () { exFsExit(); });
+  };
+}
+function exFsEnter() { var d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); } catch (e) {} }
+function exFsExit() { try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+function exIsFs() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function examRun(d) {
+  EX = { sid: d.sid, title: d.title, q: d.questions, ans: d.answers || {}, i: 0, flag: {}, dl: d.deadline, off: d.now - Date.now(), leave: d.leave || 0, max: d.maxLeave, fs: d.fullscreen, away: false, dirty: false, name: d.name, idShow: d.sidShow, busy: false };
+  var firstOpen = EX.q.map(function (q) { return EX.ans[q.id]; }).indexOf(undefined); EX.i = firstOpen < 0 ? 0 : firstOpen;
+  document.body.classList.add('exam-on');
+  var wm = document.createElement('div'); wm.id = 'exWm'; wm.setAttribute('aria-hidden', 'true');
+  wm.innerHTML = new Array(40).join('<span>' + esc(EX.name + ' • ' + EX.idShow) + '</span>'); document.body.appendChild(wm);
+  EX.h = {
+    vis: function () { if (document.hidden) exAway('hidden', 'ซ่อนหน้าเว็บ/สลับแอป'); else exBack(); },
+    blur: function () { setTimeout(function () { if (EX && !document.hasFocus()) exAway('blur', 'ออกนอกหน้าต่าง'); }, 400); },
+    focus: function () { exBack(); },
+    fs: function () { if (EX && EX.fs && !exIsFs()) { exAway('fullscreen', 'ออกจากโหมดเต็มจอ'); exFsWall(); } else { var w = $('#exFsW'); if (w) w.remove(); } },
+    block: function (e) { if (!EX) return; e.preventDefault(); return false; },
+    key: function (e) { if (!EX) return; var k = (e.key || '').toLowerCase(), c = e.ctrlKey || e.metaKey;
+      if (k === 'f12' || (c && e.shiftKey && /^[ijc]$/.test(k)) || (c && /^[cvxaspu]$/.test(k))) { e.preventDefault(); toast('🚫 ปิดการใช้งานระหว่างสอบ'); }
+      if (k === 'printscreen') { exEvent('printscreen', 'กดพิมพ์หน้าจอ'); toast('🚫 บันทึกการพิมพ์หน้าจอแล้ว'); } },
+    unload: function (e) { if (EX) { e.preventDefault(); e.returnValue = ''; return ''; } }
+  };
+  document.addEventListener('visibilitychange', EX.h.vis); window.addEventListener('blur', EX.h.blur); window.addEventListener('focus', EX.h.focus);
+  document.addEventListener('fullscreenchange', EX.h.fs); document.addEventListener('webkitfullscreenchange', EX.h.fs);
+  ['copy', 'cut', 'paste', 'contextmenu', 'selectstart', 'dragstart'].forEach(function (t) { document.addEventListener(t, EX.h.block); });
+  document.addEventListener('keydown', EX.h.key); window.addEventListener('beforeunload', EX.h.unload);
+  EX.tm = setInterval(exTick, 1000); EX.sv = setInterval(function () { exSave(true); }, 20000);
+  if (EX.fs && !exIsFs() && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) setTimeout(function () { if (EX && !exIsFs()) exFsWall(); }, 900);
+  if (EX.fs && !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) exEvent('nofs', 'อุปกรณ์ไม่รองรับเต็มจอ');
+  exDraw();
+}
+function exCleanup() {
+  if (!EX) return; clearInterval(EX.tm); clearInterval(EX.sv);
+  document.removeEventListener('visibilitychange', EX.h.vis); window.removeEventListener('blur', EX.h.blur); window.removeEventListener('focus', EX.h.focus);
+  document.removeEventListener('fullscreenchange', EX.h.fs); document.removeEventListener('webkitfullscreenchange', EX.h.fs);
+  ['copy', 'cut', 'paste', 'contextmenu', 'selectstart', 'dragstart'].forEach(function (t) { document.removeEventListener(t, EX.h.block); });
+  document.removeEventListener('keydown', EX.h.key); window.removeEventListener('beforeunload', EX.h.unload);
+  document.body.classList.remove('exam-on'); ['#exWm', '#exFsW', '#exWarn'].forEach(function (s) { var n = $(s); if (n) n.remove(); });
+  EX = null; exFsExit();
+}
+function exAway(type, detail) {
+  if (!EX || EX.away) return; EX.away = true; EX.awayAt = Date.now();
+  exEvent('leave-' + type, detail);
+}
+function exBack() {
+  if (!EX || !EX.away) return; EX.away = false;
+  var sec = Math.round((Date.now() - (EX.awayAt || Date.now())) / 1000);
+  var old = $('#exWarn'); if (old) old.remove();
+  var w = document.createElement('div'); w.id = 'exWarn'; w.className = 'exwall';
+  w.innerHTML = '<div class="card" style="max-width:420px"><h2 style="color:var(--bad)">⚠️ ตรวจพบการออกนอกหน้าข้อสอบ</h2><p>ออกไปประมาณ ' + sec + ' วินาที • บันทึกครั้งที่ <b>' + EX.leave + '</b>' + (EX.max ? ' จากที่อนุญาต ' + EX.max + ' ครั้ง' : '') + '</p><p class="small muted">ครูเห็นบันทึกนี้ในหน้าคุมสอบ</p><button class="btn" id="exWok">กลับไปทำข้อสอบ</button></div>';
+  document.body.appendChild(w); $('#exWok').onclick = function () { w.remove(); if (EX && EX.fs && !exIsFs()) exFsEnter(); };
+}
+function exFsWall() {
+  if ($('#exFsW') || !EX) return;
+  var w = document.createElement('div'); w.id = 'exFsW'; w.className = 'exwall';
+  w.innerHTML = '<div class="card" style="max-width:420px"><h2>🖥️ ต้องสอบในโหมดเต็มจอ</h2><p>แตะปุ่มด้านล่างเพื่อกลับเข้าโหมดเต็มจอ แล้วทำข้อสอบต่อ</p><button class="btn" id="exFsB">เข้าโหมดเต็มจอ</button></div>';
+  document.body.appendChild(w); $('#exFsB').onclick = function () { exFsEnter(); setTimeout(function () { if (exIsFs()) w.remove(); }, 400); };
+}
+function exEvent(type, detail) {
+  if (!EX) return;
+  call('examEvent', { sid: EX.sid, type: type, detail: detail, answers: EX.ans }, true).then(function (r) {
+    if (!EX) return;
+    if (r.done) { exCleanup(); if (r.forced) toast('⛔ ออกนอกหน้าเกินกำหนด ระบบส่งข้อสอบให้แล้ว', 6000); return exResult(r.result); }
+    EX.leave = r.leave; var c = $('#exLeave'); if (c) c.textContent = EX.leave;
+    var w = $('#exWarn b'); if (w) w.textContent = EX.leave;
+  }, function () {});
+}
+function exSave(quiet) {
+  if (!EX || EX.busy) return Promise.resolve();
+  return call('examSave', { sid: EX.sid, answers: EX.ans }, true).then(function (r) {
+    if (!EX) return; if (r.done) { exCleanup(); toast('⏰ หมดเวลา ระบบส่งข้อสอบให้แล้ว', 5000); return exResult(r.result); }
+    EX.dl = r.deadline; EX.off = r.now - Date.now(); EX.dirty = false; var s = $('#exSaved'); if (s) s.textContent = '✔ บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  }, function () { var s = $('#exSaved'); if (s) s.textContent = '📴 ยังไม่ได้บันทึก (เน็ตหลุด) จะลองใหม่'; });
+}
+function exTick() {
+  if (!EX) return; var left = (EX.dl - (Date.now() + EX.off)) / 1000, t = $('#exClock');
+  if (t) { t.textContent = exTime(left); t.parentNode.classList.toggle('low', left < 300); }
+  if (left <= 0 && !EX.busy) exSubmit(true);
+}
+function exDraw() {
+  if (!EX) return; var q = EX.q[EX.i], n = EX.q.length, done = EX.q.filter(function (x) { return EX.ans[x.id] !== undefined; }).length;
+  render('<div class="exbar"><div class="grow"><b class="mitr">' + esc(EX.title) + '</b><div class="small">ทำแล้ว ' + done + '/' + n + ' • ออกนอกหน้า <b id="exLeave">' + EX.leave + '</b>' + (EX.max ? '/' + EX.max : '') + ' ครั้ง • <span id="exSaved">บันทึกอัตโนมัติ</span></div></div><div class="exclock">⏱ <b id="exClock">--:--</b></div></div>' +
+    '<div class="card exq"><div class="row"><b class="grow">ข้อ ' + (EX.i + 1) + ' / ' + n + '</b><button class="btn-ghost btn-sm ' + (EX.flag[q.id] ? 'on' : '') + '" id="exFlag">🚩 ' + (EX.flag[q.id] ? 'ทำเครื่องหมายไว้' : 'ทำเครื่องหมาย') + '</button></div>' +
+    '<div class="exqt">' + esc(q.q).replace(/\n/g, '<br>') + '</div>' + (q.img ? '<img class="eximg" src="' + esc(exImgUrl(q.img)) + '" alt="ภาพประกอบโจทย์" draggable="false">' : '') +
+    '<div class="exopts">' + q.c.map(function (c, k) { return '<button class="exopt ' + (EX.ans[q.id] === k ? 'on' : '') + '" data-k="' + k + '"><span class="exl">' + 'ABCDE'.charAt(k) + '</span><span>' + esc(c) + '</span></button>'; }).join('') + '</div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn-ghost" id="exPrev" ' + (EX.i ? '' : 'disabled') + '>← ก่อนหน้า</button><span class="grow"></span>' + (EX.i < n - 1 ? '<button class="btn" id="exNext">ถัดไป →</button>' : '<button class="btn" id="exSend">📤 ส่งข้อสอบ</button>') + '</div></div>' +
+    '<div class="card"><div class="small muted" style="margin-bottom:6px">ไปยังข้อ (สีเข้ม = ตอบแล้ว 🚩 = ทำเครื่องหมาย)</div><div class="exgrid">' + EX.q.map(function (x, j) { return '<button class="' + (EX.ans[x.id] !== undefined ? 'a ' : '') + (j === EX.i ? 'cur ' : '') + (EX.flag[x.id] ? 'f' : '') + '" data-j="' + j + '">' + (j + 1) + '</button>'; }).join('') + '</div><button class="btn-ghost" style="margin-top:12px;width:100%" id="exSend2">📤 ส่งข้อสอบ</button></div>');
+  exTick();
+  $$('.exopt').forEach(function (b) { b.onclick = function () { EX.ans[q.id] = Number(b.dataset.k); EX.dirty = true; clearTimeout(EX.dt); EX.dt = setTimeout(function () { exSave(true); }, 2500); exDraw(); }; });
+  $$('.exgrid button').forEach(function (b) { b.onclick = function () { EX.i = Number(b.dataset.j); exDraw(); }; });
+  $('#exFlag').onclick = function () { EX.flag[q.id] = !EX.flag[q.id]; exDraw(); };
+  $('#exPrev').onclick = function () { if (EX.i) { EX.i--; exDraw(); } };
+  if ($('#exNext')) $('#exNext').onclick = function () { EX.i++; exDraw(); };
+  var send = function () { var miss = n - EX.q.filter(function (x) { return EX.ans[x.id] !== undefined; }).length, fl = Object.keys(EX.flag).filter(function (k) { return EX.flag[k]; }).length;
+    var w = document.createElement('div'); w.className = 'exwall'; w.id = 'exConf';
+    w.innerHTML = '<div class="card" style="max-width:420px"><h2>ยืนยันส่งข้อสอบ?</h2><p>' + (miss ? '⚠️ ยังไม่ได้ตอบ <b>' + miss + ' ข้อ</b><br>' : 'ตอบครบทุกข้อแล้ว<br>') + (fl ? '🚩 ทำเครื่องหมายไว้ ' + fl + ' ข้อ<br>' : '') + 'ส่งแล้วแก้ไขไม่ได้</p><div class="row"><button class="btn" id="exYes">ส่งข้อสอบ</button><button class="btn-ghost" id="exNo2">กลับไปตรวจ</button></div></div>';
+    document.body.appendChild(w); $('#exYes').onclick = function () { w.remove(); exSubmit(false); }; $('#exNo2').onclick = function () { w.remove(); }; };
+  if ($('#exSend')) $('#exSend').onclick = send; $('#exSend2').onclick = send;
+}
+function exSubmit(auto) {
+  if (!EX || EX.busy) return; EX.busy = true;
+  var sid = EX.sid, ans = EX.ans;
+  call('examSubmit', { sid: sid, answers: ans }).then(function (r) { exCleanup(); if (auto) toast('⏰ หมดเวลา ระบบส่งข้อสอบให้แล้ว', 5000); exResult(r); }, function () { if (EX) EX.busy = false; toast('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง', 5000); });
+}
+function exResult(r) {
+  var head = r.score === null ? '<p class="mitr" style="font-size:22px">✅ ส่งข้อสอบเรียบร้อย</p><p class="muted">ครูจะประกาศผลภายหลัง</p>' :
+    '<div class="ring" style="--p:' + Math.round(r.pct) + ';margin:6px auto"><b>' + r.pct + '%</b></div><p class="mitr" style="font-size:22px;margin:6px 0">' + r.score + ' / ' + r.full + ' คะแนน</p><span class="pill ' + (r.pass ? 'done' : 'soon') + '">' + (r.pass ? '🏅 ผ่านเกณฑ์ ' + r.passPct + '%' : 'ยังไม่ถึงเกณฑ์ ' + r.passPct + '%') + '</span>';
+  render('<div class="card" style="text-align:center"><h2>' + esc(r.title) + '</h2>' + head + '<p class="small muted">สถานะ: ' + esc(r.status) + (r.leave ? ' • ออกนอกหน้า ' + r.leave + ' ครั้ง' : '') + '</p><button class="btn" id="exL">กลับห้องสอบ</button></div>' +
+    (r.review ? r.review.map(function (q) { return '<div class="card exrev ' + (q.ok ? 'ok' : 'no') + '"><b>ข้อ ' + q.n + ' ' + (q.ok ? '✅' : q.mine === null ? '⬜ ไม่ได้ตอบ' : '❌') + '</b><div class="exqt">' + esc(q.q).replace(/\n/g, '<br>') + '</div>' + (q.img ? '<img class="eximg" src="' + esc(exImgUrl(q.img)) + '" alt="ภาพประกอบโจทย์">' : '') +
+      '<ol type="A" class="small">' + q.c.map(function (c, k) { return '<li style="' + (k === q.key ? 'color:var(--ok);font-weight:700' : k === q.mine ? 'color:var(--bad);text-decoration:line-through' : '') + '">' + esc(c) + '</li>'; }).join('') + '</ol>' + (q.e ? '<div class="small exexp">' + esc(q.e) + '</div>' : '') + '</div>'; }).join('') : ''));
+  $('#exL').onclick = examList;
+}
+
+/* ---------- ครู: ห้องสอบ ---------- */
+var EXA = { sets: null, bank: { q: '', set: '', status: '', page: 0 } };
+function exaNav(cur) { return '<div class="card no-print"><div class="wtabs"><button class="btn-ghost btn-sm ' + (cur === 'r' ? 'on' : '') + '" id="xa1">🗓️ รอบสอบ</button><button class="btn-ghost btn-sm ' + (cur === 'b' ? 'on' : '') + '" id="xa2">📚 คลังข้อสอบ</button><button class="btn-ghost btn-sm" id="xa3">➕ สร้างรอบสอบ</button></div></div>'; }
+function exaBind() { $('#xa1').onclick = function () { adminExam(); }; $('#xa2').onclick = function () { exaBank(); }; $('#xa3').onclick = function () { exaRoundForm(null); }; bindTabs(); }
+function exaSets() { return EXA.sets ? Promise.resolve(EXA.sets) : call('adminExamSets', { token: ADM.token }).then(function (s) { EXA.sets = s; return s; }); }
+function adminExam() {
+  call('adminExamRounds', { token: ADM.token }).then(function (L) {
+    var lab = { open: ['เปิดสอบอยู่', 'done'], soon: ['รอเวลาเปิด', ''], ended: ['หมดเวลาแล้ว', 'soon'], closed: ['ปิด', 'soon'] };
+    render(adminTabs('ex') + exaNav('r') + (L.length ? L.map(function (r) { var s = lab[r.state];
+      return '<div class="card"><div class="row"><b class="grow mitr" style="font-size:18px">' + esc(r.title) + '</b><span class="pill ' + s[1] + '">' + s[0] + '</span></div><div class="small muted">' + esc(r.set) + (r.cat ? ' • ' + esc(r.cat) : '') + ' • ' + (r.count || 'ทั้งชุด') + ' ข้อ • ' + r.minutes + ' นาที • สอบได้ ' + r.attempts + ' ครั้ง • ผู้มีสิทธิ์: ' + esc(r.target) + (r.key ? ' • รหัสห้อง <b class="no-say">' + esc(r.key) + '</b>' : '') + '<br>เปิด ' + exDT(r.open) + ' – ปิด ' + exDT(r.close) + ' • ' + (r.shuffleQ ? 'สุ่มข้อ ' : '') + (r.shuffleO ? 'สุ่มตัวเลือก ' : '') + (r.fullscreen ? 'เต็มจอ ' : '') + (r.maxLeave ? 'ออกได้ ' + r.maxLeave + ' ครั้ง' : '') + '</div>' +
+        '<div class="small" style="margin-top:4px">เข้าสอบแล้ว <b>' + r.taken + '</b> ครั้ง' + (r.live ? ' • 🟢 กำลังสอบ <b>' + r.live + '</b> คน' : '') + '</div>' +
+        '<div class="row" style="margin-top:8px;gap:6px"><button class="btn btn-sm" data-mon="' + esc(r.id) + '">👀 คุมสอบสด</button><button class="btn-ghost btn-sm" data-sc="' + esc(r.id) + '">📊 ผลสอบ</button><button class="btn-ghost btn-sm" data-an="' + esc(r.id) + '">🔬 วิเคราะห์ข้อสอบ</button><button class="btn-ghost btn-sm" data-ed="' + esc(r.id) + '">✏️ ตั้งค่า</button><button class="btn-ghost btn-sm" data-tg="' + esc(r.id) + '">' + (r.status === 'เปิด' ? '⏸ ปิดรอบ' : '▶ เปิดรอบ') + '</button><button class="btn-ghost btn-sm" data-del="' + esc(r.id) + '">🗑️</button></div></div>'; }).join('') : '<div class="card muted">ยังไม่มีรอบสอบ กด ➕ สร้างรอบสอบ</div>'));
+    exaBind();
+    var by = function (id) { return L.filter(function (r) { return r.id === id; })[0]; };
+    $$('[data-mon]').forEach(function (b) { b.onclick = function () { exaMonitor(by(b.dataset.mon)); }; });
+    $$('[data-sc]').forEach(function (b) { b.onclick = function () { exaScores(by(b.dataset.sc)); }; });
+    $$('[data-an]').forEach(function (b) { b.onclick = function () { exaAnalysis(by(b.dataset.an)); }; });
+    $$('[data-ed]').forEach(function (b) { b.onclick = function () { exaRoundForm(by(b.dataset.ed)); }; });
+    $$('[data-tg]').forEach(function (b) { b.onclick = function () { var r = by(b.dataset.tg), v = JSON.parse(JSON.stringify(r)); v.status = r.status === 'เปิด' ? 'ปิด' : 'เปิด'; call('adminExamRoundSave', { token: ADM.token, round: v }).then(function () { adminExam(); }); }; });
+    $$('[data-del]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อลบ'; return; } call('adminExamRoundDelete', { token: ADM.token, id: b.dataset.del }).then(function (m) { toast(m); adminExam(); }); }; });
+  });
+}
+function exaLocal(t) { if (!t) return ''; var d = new Date(t - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }
+function exaRoundForm(r) {
+  exaSets().then(function (S) {
+    r = r || { title: '', set: '', cat: '', count: 40, minutes: 60, open: Date.now(), close: Date.now() + 7 * 864e5, attempts: 1, shuffleQ: true, shuffleO: true, fullscreen: true, maxLeave: 3, show: 'score', target: 'all', key: '', pass: 60, status: 'ปิด', note: '' };
+    var chk = function (id, v, t) { return '<label class="row" style="gap:8px;font-size:16px"><input type="checkbox" id="' + id + '" style="width:auto" ' + (v ? 'checked' : '') + '> ' + t + '</label>'; };
+    render(adminTabs('ex') + exaNav('') + '<div class="card"><h2>' + (r.id ? '✏️ ตั้งค่ารอบสอบ' : '➕ สร้างรอบสอบใหม่') + '</h2>' +
+      '<label>ชื่อรอบสอบ</label><input id="fT" value="' + esc(r.title) + '" placeholder="เช่น สอบกลางภาค ภูมิศาสตร์กายภาพ ครั้งที่ 1">' +
+      '<label>ชุดข้อสอบ (Set) — เลือกได้หลายชุด คั่นด้วย ,</label><input id="fS" list="dlS" value="' + esc(r.set) + '"><datalist id="dlS">' + S.sets.map(function (s) { return '<option value="' + esc(s.name) + '">' + s.n + ' ข้อ</option>'; }).join('') + '</datalist><div class="small muted" id="fSn"></div>' +
+      '<label>หมวด (Category) — เว้นว่าง = ทุกหมวด</label><select id="fC"><option value="">ทุกหมวด</option>' + S.cats.map(function (c) { return '<option ' + (c.name === r.cat ? 'selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
+      '<div class="exform2"><div><label>จำนวนข้อ (0 = ทั้งชุด)</label><input id="fN" type="number" min="0" value="' + r.count + '"></div><div><label>เวลา (นาที)</label><input id="fM" type="number" min="1" value="' + r.minutes + '"></div><div><label>เปิดสอบ</label><input id="fO" type="datetime-local" value="' + exaLocal(r.open) + '"></div><div><label>ปิดสอบ</label><input id="fX" type="datetime-local" value="' + exaLocal(r.close) + '"></div><div><label>สอบได้ (ครั้ง)</label><input id="fA" type="number" min="1" value="' + r.attempts + '"></div><div><label>เกณฑ์ผ่าน (%)</label><input id="fP" type="number" min="0" max="100" value="' + r.pass + '"></div></div>' +
+      '<label>ผู้มีสิทธิ์สอบ — all / ห้อง (ม.5/1) / ระดับชั้น (ม.5) / ภายนอก / เลขประจำตัว คั่นด้วย ,</label><input id="fG" value="' + esc(r.target) + '">' +
+      '<label>รหัสห้องสอบ (Room Key) — เว้นว่างได้</label><div class="row"><input id="fK" class="grow no-say" style="width:auto;flex:1" value="' + esc(r.key) + '"><button class="btn-ghost btn-sm" id="fKr">🎲 สุ่ม</button></div>' +
+      '<h3 style="margin-top:16px">🛡️ ป้องกันการทุจริต</h3>' + chk('fQ', r.shuffleQ, 'สุ่มลำดับข้อ (แต่ละคนไม่เหมือนกัน)') + chk('fZ', r.shuffleO, 'สุ่มลำดับตัวเลือก') + chk('fF', r.fullscreen, 'บังคับโหมดเต็มจอ') +
+      '<label>ออกนอกหน้า/สลับแท็บได้ไม่เกิน (ครั้ง) — เกินแล้วส่งอัตโนมัติ • 0 = ไม่จำกัด (บันทึกอย่างเดียว)</label><input id="fL" type="number" min="0" value="' + r.maxLeave + '">' +
+      '<label>หลังส่งให้นักเรียนเห็น</label><select id="fV"><option value="none" ' + (r.show === 'none' ? 'selected' : '') + '>ไม่แสดงคะแนน (ประกาศผลภายหลัง)</option><option value="score" ' + (r.show === 'score' ? 'selected' : '') + '>คะแนนอย่างเดียว</option><option value="answer" ' + (r.show === 'answer' ? 'selected' : '') + '>คะแนน + เฉลย + คำอธิบาย</option></select>' +
+      '<label>คำชี้แจง (แสดงก่อนเริ่มสอบ)</label><textarea id="fD" rows="3">' + esc(r.note) + '</textarea>' + chk('fE', r.status === 'เปิด', 'เปิดรอบสอบนี้ (นักเรียนเห็นในห้องสอบ)') +
+      '<div class="row" style="margin-top:14px"><button class="btn" id="fSave">💾 บันทึก</button><button class="btn-ghost" id="fBack">ยกเลิก</button></div></div>');
+    exaBind();
+    var cnt = function () { var want = $('#fS').value.split(',').map(function (s) { return s.trim(); }).filter(String), n = 0; S.sets.forEach(function (s) { if (want.indexOf(s.name) >= 0) n += s.n; }); $('#fSn').textContent = want.length ? 'มีในคลัง ' + n + ' ข้อ (นับซ้ำถ้าข้ออยู่หลายชุด)' : 'คลังมีทั้งหมด ' + S.total + ' ข้อ'; };
+    $('#fS').oninput = cnt; cnt();
+    $('#fKr').onclick = function () { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k = ''; for (var i = 0; i < 6; i++) k += a.charAt(Math.floor(Math.random() * a.length)); $('#fK').value = k; };
+    $('#fBack').onclick = function () { adminExam(); };
+    $('#fSave').onclick = function () {
+      var v = { id: r.id, title: $('#fT').value, set: $('#fS').value, cat: $('#fC').value, count: $('#fN').value, minutes: $('#fM').value, open: $('#fO').value ? new Date($('#fO').value).getTime() : '', close: $('#fX').value ? new Date($('#fX').value).getTime() : '', attempts: $('#fA').value, pass: $('#fP').value, target: $('#fG').value, key: $('#fK').value, shuffleQ: $('#fQ').checked, shuffleO: $('#fZ').checked, fullscreen: $('#fF').checked, maxLeave: $('#fL').value, show: $('#fV').value, note: $('#fD').value, status: $('#fE').checked ? 'เปิด' : 'ปิด' };
+      call('adminExamRoundSave', { token: ADM.token, round: v }).then(function (m) { toast(m.msg); adminExam(); });
+    };
+  });
+}
+function exaMonitor(r) {
+  clearInterval(EXA.mt);
+  var draw = function (L) {
+    if (!$('#exMon')) return clearInterval(EXA.mt);
+    var live = L.filter(function (x) { return x.status === 'กำลังสอบ'; }), on = live.filter(function (x) { return x.online; }).length;
+    $('#exMon').innerHTML = '<div class="row small" style="gap:14px"><span>🟢 ออนไลน์ <b>' + on + '</b></span><span>✍️ กำลังสอบ <b>' + live.length + '</b></span><span>✅ ส่งแล้ว <b>' + (L.length - live.length) + '</b></span><span>⚠️ ออกนอกหน้า <b>' + L.filter(function (x) { return x.leave; }).length + '</b> คน</span><span class="grow"></span><span class="muted">อัปเดตทุก 10 วินาที</span></div>' +
+      '<div class="tablewrap"><table><tr><th></th><th>ชื่อ</th><th>ห้อง</th><th>ทำแล้ว</th><th>เหลือเวลา</th><th>ออกนอกหน้า</th><th>เหตุการณ์ล่าสุด</th><th>สถานะ</th><th></th></tr>' + L.map(function (x) {
+        return '<tr' + (x.leave ? ' style="background:#fff1f2"' : '') + '><td>' + (x.status !== 'กำลังสอบ' ? '⚪' : x.online ? '🟢' : '🔴') + '</td><td>' + esc(x.name) + '<br><small class="muted">' + esc(x.id) + '</small></td><td>' + esc(x.room) + '</td><td>' + x.done + '/' + x.full + '</td><td>' + (x.status === 'กำลังสอบ' ? exTime(x.left) + (x.extra ? ' <small>(+' + x.extra + ')</small>' : '') : '-') + '</td><td style="text-align:center">' + (x.leave ? '<b style="color:var(--bad)">' + x.leave + '</b>' : '0') + '</td><td class="small">' + x.log.slice(-3).map(function (e) { return esc(e.t + ' ' + e.d); }).join('<br>') + '</td><td class="small">' + esc(x.status) + (x.pct !== '' ? '<br><b>' + x.score + '/' + x.full + '</b> (' + x.pct + '%)' : '') + '</td><td style="white-space:nowrap">' +
+          (x.status === 'กำลังสอบ' ? '<button class="btn-ghost btn-sm" data-x5="' + x.sid + '">+5 นาที</button> <button class="btn-ghost btn-sm" data-fs="' + x.sid + '">⛔ สั่งส่ง</button> ' : '') + '<button class="btn-ghost btn-sm" data-dt="' + x.sid + '">🔎</button> <button class="btn-ghost btn-sm" data-rs="' + x.sid + '">♻️ สอบใหม่</button></td></tr>'; }).join('') + '</table></div>';
+    $$('[data-x5]').forEach(function (b) { b.onclick = function () { call('adminExamExtend', { token: ADM.token, sid: b.dataset.x5, minutes: 5 }).then(function (m) { toast(m); pull(); }); }; });
+    $$('[data-fs]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ยืนยัน?'; return; } call('adminExamForce', { token: ADM.token, sid: b.dataset.fs }).then(function (m) { toast(m); pull(); }); }; });
+    $$('[data-rs]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ลบผลครั้งนี้?'; return; } call('adminExamReset', { token: ADM.token, sid: b.dataset.rs }).then(function (m) { toast(m); pull(); }); }; });
+    $$('[data-dt]').forEach(function (b) { b.onclick = function () { clearInterval(EXA.mt); exaDetail(b.dataset.dt, r); }; });
+  };
+  var pull = function () { call('adminExamMonitor', { token: ADM.token, roundId: r.id }, true).then(draw, function () {}); };
+  render(adminTabs('ex') + exaNav('') + '<div class="card"><div class="row"><h2 class="grow" style="margin:0">👀 คุมสอบสด: ' + esc(r.title) + '</h2>' + (r.key ? '<span class="pill">รหัสห้อง ' + esc(r.key) + '</span>' : '') + '<button class="btn-ghost btn-sm" id="mAll">⛔ สั่งส่งทุกคน</button><button class="btn-ghost btn-sm" id="mBack">← รอบสอบ</button></div><div id="exMon" style="margin-top:10px">กำลังโหลด…</div></div>');
+  exaBind(); $('#mBack').onclick = function () { clearInterval(EXA.mt); adminExam(); };
+  $('#mAll').onclick = function () { var b = $('#mAll'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'แตะอีกครั้งเพื่อสั่งส่งทุกคน'; return; } call('adminExamMonitor', { token: ADM.token, roundId: r.id }).then(function (L) { return call('adminExamForce', { token: ADM.token, sids: L.filter(function (x) { return x.status === 'กำลังสอบ'; }).map(function (x) { return x.sid; }) }); }).then(function (m) { toast(m); pull(); }); };
+  pull(); EXA.mt = setInterval(pull, 10000);
+}
+function exaDetail(sidv, r) {
+  call('adminExamDetail', { token: ADM.token, sid: sidv }).then(function (x) {
+    render(adminTabs('ex') + exaNav('') + '<div class="card"><div class="row"><h2 class="grow" style="margin:0">🔎 ' + esc(x.name) + ' • ' + esc(x.room) + '</h2><button class="btn-ghost btn-sm" id="dBack">← กลับ</button></div><p class="small">เริ่ม ' + esc(x.start) + ' • ส่ง ' + esc(x.end || '-') + ' • ' + esc(x.status) + (x.pct !== '' ? ' • <b>' + x.score + '/' + x.full + ' (' + x.pct + '%)</b>' : '') + ' • ออกนอกหน้า <b>' + x.leave + '</b> ครั้ง<br><span class="muted">' + esc(x.device) + '</span></p>' +
+      '<details ' + (x.log.length ? 'open' : '') + '><summary>บันทึกเหตุการณ์ (' + x.log.length + ')</summary><div class="small">' + (x.log.map(function (e) { return esc(e.t + ' • ' + e.d); }).join('<br>') || 'ไม่มี') + '</div></details></div>' +
+      x.review.map(function (q) { return '<div class="card exrev ' + (q.ok ? 'ok' : 'no') + '"><b>ข้อ ' + q.n + ' ' + (q.ok ? '✅' : q.mine === null ? '⬜' : '❌') + '</b> <span class="small">' + esc(q.q).slice(0, 200) + '</span><div class="small">ตอบ ' + (q.mine === null ? '-' : 'ABCDE'.charAt(q.mine) + '. ' + esc(q.c[q.mine])) + ' • เฉลย ' + 'ABCDE'.charAt(q.key) + '. ' + esc(q.c[q.key]) + '</div></div>'; }).join(''));
+    exaBind(); $('#dBack').onclick = function () { exaMonitor(r); };
+  });
+}
+function exaScores(r) {
+  call('adminExamMonitor', { token: ADM.token, roundId: r.id }).then(function (L) {
+    var D = L.filter(function (x) { return x.status !== 'กำลังสอบ'; });
+    render(adminTabs('ex') + exaNav('') + '<div class="card"><div class="row"><h2 class="grow" style="margin:0">📊 ผลสอบ: ' + esc(r.title) + '</h2><button class="btn-ghost btn-sm" id="sCp">📋 คัดลอกเป็นตาราง</button><button class="btn-ghost btn-sm" id="sBack">← รอบสอบ</button></div><p class="small muted">ส่งแล้ว ' + D.length + ' ครั้ง • ข้อมูลอยู่ในแท็บ "ผลสอบ" ของ Google Sheet ด้วย</p>' +
+      '<div class="tablewrap"><table><tr><th>ห้อง</th><th>ชื่อ</th><th>คะแนน</th><th>ร้อยละ</th><th>ผล</th><th>ออกนอกหน้า</th><th>สถานะ</th><th>ส่งเมื่อ</th></tr>' + D.map(function (x) { return '<tr><td>' + esc(x.room) + '</td><td>' + esc(x.name) + '<br><small class="muted">' + esc(x.id) + '</small></td><td>' + x.score + '/' + x.full + '</td><td>' + x.pct + '</td><td>' + (x.pct >= r.pass ? '🏅 ผ่าน' : 'ไม่ผ่าน') + '</td><td>' + (x.leave ? '<b style="color:var(--bad)">' + x.leave + '</b>' : 0) + '</td><td class="small">' + esc(x.status) + '</td><td class="small">' + esc(x.end) + '</td></tr>'; }).join('') + '</table></div></div>');
+    exaBind(); $('#sBack').onclick = function () { adminExam(); };
+    $('#sCp').onclick = function () { var t = ['ห้อง\tเลขประจำตัว\tชื่อ\tคะแนน\tเต็ม\tร้อยละ\tผล\tออกนอกหน้า\tสถานะ\tส่งเมื่อ'].concat(D.map(function (x) { return [x.room, x.id, x.name, x.score, x.full, x.pct, x.pct >= r.pass ? 'ผ่าน' : 'ไม่ผ่าน', x.leave, x.status, x.end].join('\t'); })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว วางใน Google Sheet ได้เลย'); }); };
+  });
+}
+function exaAnalysis(r) {
+  call('adminExamAnalysis', { token: ADM.token, roundId: r.id }).then(function (a) {
+    render(adminTabs('ex') + exaNav('') + '<div class="card"><div class="row"><h2 class="grow" style="margin:0">🔬 วิเคราะห์ข้อสอบ: ' + esc(r.title) + '</h2><button class="btn-ghost btn-sm" id="aSv">💾 บันทึกค่า p, r ลงคลัง</button><button class="btn-ghost btn-sm" id="aBack">← รอบสอบ</button></div>' +
+      '<div class="exstat"><div><b>' + a.n + '</b><small>คนที่ส่ง</small></div><div><b>' + a.mean + '%</b><small>ค่าเฉลี่ย</small></div><div><b>' + a.sd + '</b><small>ส่วนเบี่ยงเบน</small></div><div><b>' + a.max + '%</b><small>สูงสุด</small></div><div><b>' + a.min + '%</b><small>ต่ำสุด</small></div></div>' +
+      '<p class="small muted">p = สัดส่วนคนตอบถูก (0.2–0.8 พอเหมาะ) • r = อำนาจจำแนก กลุ่มสูง 27% ลบกลุ่มต่ำ 27% (≥ 0.2 ใช้ได้) • ตัวเลือกที่เลือกนับตามตัวอักษรในคลัง (ก่อนสุ่ม)</p>' +
+      '<div class="tablewrap"><table><tr><th>ID</th><th>โจทย์</th><th>เฉลย</th><th>p</th><th>r</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>ไม่ตอบ</th><th>ข้อสังเกต</th></tr>' + a.items.sort(function (x, y) { return x.r - y.r; }).map(function (it) { return '<tr><td>' + esc(it.id) + '</td><td class="small">' + esc(it.q) + '</td><td><b>' + it.key + '</b></td><td>' + it.p + '</td><td style="' + (it.r < 0.2 ? 'color:var(--bad);font-weight:700' : '') + '">' + it.r + '</td>' + ['A', 'B', 'C', 'D', 'E', '-'].map(function (k) { return '<td style="' + (k === it.key ? 'background:#dcfce7' : '') + '">' + it.pick[k] + '</td>'; }).join('') + '<td class="small">' + esc(it.note) + '</td></tr>'; }).join('') + '</table></div></div>');
+    exaBind(); $('#aBack').onclick = function () { adminExam(); };
+    $('#aSv').onclick = function () { call('adminExamSaveStats', { token: ADM.token, roundId: r.id }).then(function (m) { toast(m); }); };
+  });
+}
+function exaBank() {
+  var B = EXA.bank;
+  Promise.all([exaSets(), call('adminExamBank', { token: ADM.token, q: B.q, set: B.set, status: B.status, page: B.page })]).then(function (res) {
+    var S = res[0], R = res[1], pages = Math.max(1, Math.ceil(R.total / R.per));
+    render(adminTabs('ex') + exaNav('b') +
+      '<div class="card"><div class="row"><b class="grow">📚 คลังข้อสอบ ' + S.total + ' ข้อ' + (S.pending ? ' • รออนุมัติ ' + S.pending : '') + '</b><button class="btn btn-sm" id="bNew">➕ เพิ่มข้อสอบ</button><button class="btn-ghost btn-sm" id="bImp">📥 นำเข้า</button></div>' +
+      '<div class="exform2" style="margin-top:8px"><div><input id="bQ" placeholder="ค้นหา ID หรือข้อความ" value="' + esc(B.q) + '"></div><div><select id="bS"><option value="">ทุกชุด</option>' + S.sets.map(function (s) { return '<option value="' + esc(s.name) + '" ' + (s.name === B.set ? 'selected' : '') + '>' + esc(s.name) + ' (' + s.n + ')</option>'; }).join('') + '</select></div><div><select id="bT"><option value="">ทุกสถานะ</option><option value="approved" ' + (B.status === 'approved' ? 'selected' : '') + '>อนุมัติแล้ว</option><option value="pending" ' + (B.status === 'pending' ? 'selected' : '') + '>รออนุมัติ</option></select></div></div>' +
+      '<div id="impBox" class="hide" style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px"><b>📥 นำเข้าข้อสอบ</b><p class="small muted">หัวคอลัมน์แบบ NR E-Testing (ID, Type, Questions, A–E, Answer, Url รูปภาพ, Explanation, Set, Category, Indicator, Owner, Status) • ID ซ้ำจะอัปเดตข้อเดิม</p><label>ลิงก์ Google Sheet คลังข้อสอบ</label><input id="iU" placeholder="วางลิงก์ Google Sheet ของครู (เช่น คลัง TGeo)"><label>หรือไฟล์ CSV</label><input id="iF" type="file" accept=".csv,text/csv"><label>ถ้าพบ ID ซ้ำ</label><select id="iM"><option value="update">อัปเดตข้อเดิม + เพิ่มข้อใหม่</option><option value="skip">ข้ามข้อที่มีแล้ว</option><option value="replace">ล้างคลังทั้งหมดแล้วนำเข้าใหม่</option></select><button class="btn" style="margin-top:10px" id="iGo">เริ่มนำเข้า</button></div></div>' +
+      '<div class="card"><div class="row small"><span class="grow">พบ ' + R.total + ' ข้อ • หน้า ' + (R.page + 1) + '/' + pages + '</span><button class="btn-ghost btn-sm" id="pP" ' + (R.page ? '' : 'disabled') + '>←</button><button class="btn-ghost btn-sm" id="pN" ' + (R.page < pages - 1 ? '' : 'disabled') + '>→</button></div>' +
+      R.items.map(function (it) { var k = 'ABCDE'.indexOf(it.a); return '<div class="exbank"><div class="row small"><b>ID ' + esc(it.id) + '</b><span class="pill ' + (it.status === 'pending' ? 'soon' : 'done') + '">' + (it.status === 'pending' ? 'รออนุมัติ' : 'อนุมัติ') + '</span><span class="muted grow">' + esc(it.cat) + (it.p !== '' ? ' • p ' + it.p + ' r ' + it.d : '') + '</span><button class="btn-ghost btn-sm" data-be="' + esc(it.id) + '">✏️</button>' + (it.status === 'pending' ? '<button class="btn-ghost btn-sm" data-ba="' + esc(it.id) + '">✔ อนุมัติ</button>' : '') + '<button class="btn-ghost btn-sm" data-bd="' + esc(it.id) + '">🗑️</button></div><div>' + esc(it.q) + '</div>' + (it.img ? '<img class="eximg" style="max-height:160px" src="' + esc(exImgUrl(it.img)) + '" alt="ภาพประกอบ">' : '') + '<div class="small">' + it.c.map(function (c, j) { return c ? '<span style="' + (j === k ? 'color:var(--ok);font-weight:700' : '') + '">' + 'ABCDE'.charAt(j) + '. ' + esc(c) + '</span>' : ''; }).filter(String).join(' • ') + '</div><div class="small muted">' + esc(it.set) + '</div></div>'; }).join('') + '</div>');
+    exaBind();
+    var go = function () { B.page = 0; B.q = $('#bQ').value; B.set = $('#bS').value; B.status = $('#bT').value; exaBank(); };
+    $('#bQ').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('#bS').onchange = go; $('#bT').onchange = go;
+    $('#pP').onclick = function () { B.page--; exaBank(); }; $('#pN').onclick = function () { B.page++; exaBank(); };
+    $('#bImp').onclick = function () { $('#impBox').classList.toggle('hide'); };
+    $('#iGo').onclick = function () {
+      var f = $('#iF').files[0], mode = $('#iM').value, send = function (p) { p.token = ADM.token; p.mode = mode; call('adminExamImport', p).then(function (m) { toast(m, 6000); EXA.sets = null; exaBank(); }); };
+      if (mode === 'replace' && !$('#iGo').dataset.sure) { $('#iGo').dataset.sure = 1; $('#iGo').textContent = 'แตะอีกครั้ง: ล้างคลังเดิมทั้งหมด'; return; }
+      if (f) { var rd = new FileReader(); rd.onload = function () { send({ csv: rd.result }); }; rd.readAsText(f, 'utf-8'); } else send({ url: $('#iU').value });
+    };
+    $('#bNew').onclick = function () { exaItemForm(null, S); };
+    $$('[data-be]').forEach(function (b) { b.onclick = function () { exaItemForm(R.items.filter(function (x) { return x.id === b.dataset.be; })[0], S); }; });
+    $$('[data-ba]').forEach(function (b) { b.onclick = function () { call('adminExamBankStatus', { token: ADM.token, id: b.dataset.ba, status: 'approved' }).then(function (m) { toast(m); EXA.sets = null; exaBank(); }); }; });
+    $$('[data-bd]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ลบ?'; return; } call('adminExamBankDelete', { token: ADM.token, id: b.dataset.bd }).then(function (m) { toast(m); EXA.sets = null; exaBank(); }); }; });
+  });
+}
+function exaItemForm(it, S) {
+  it = it || { id: '', q: '', c: ['', '', '', '', ''], a: 'A', img: '', e: '', set: EXA.bank.set || '', cat: '', ind: '', status: 'approved' };
+  render(adminTabs('ex') + exaNav('b') + '<div class="card"><h2>' + (it.id ? '✏️ แก้ไขข้อ ' + esc(it.id) : '➕ เพิ่มข้อสอบ') + '</h2><label>โจทย์</label><textarea id="iQ" rows="3">' + esc(it.q) + '</textarea>' +
+    [0, 1, 2, 3, 4].map(function (j) { return '<label class="row" style="gap:8px;margin-top:8px"><input type="radio" name="iA" value="' + 'ABCDE'.charAt(j) + '" style="width:auto" ' + (it.a === 'ABCDE'.charAt(j) ? 'checked' : '') + '> <b>' + 'ABCDE'.charAt(j) + '</b><input id="iC' + j + '" class="grow" style="flex:1;width:auto" value="' + esc(it.c[j] || '') + '" placeholder="' + (j > 3 ? 'ตัวเลือก E (ไม่บังคับ)' : 'ตัวเลือก') + '"></label>'; }).join('') +
+    '<p class="small muted">เลือกวงกลมหน้าตัวเลือกที่ถูก</p><label>ลิงก์รูปภาพ (Google Drive แชร์แบบทุกคนที่มีลิงก์ หรือ URL รูป)</label><input id="iI" value="' + esc(it.img) + '"><label>คำอธิบายเฉลย</label><textarea id="iE" rows="5">' + esc(it.e) + '</textarea>' +
+    '<label>ชุด (Set) คั่นด้วย ,</label><input id="iS" list="dlS2" value="' + esc(it.set) + '"><datalist id="dlS2">' + S.sets.map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('') + '</datalist>' +
+    '<label>หมวด (Category)</label><input id="iT" list="dlC2" value="' + esc(it.cat) + '"><datalist id="dlC2">' + S.cats.map(function (c) { return '<option value="' + esc(c.name) + '">'; }).join('') + '</datalist><label>ตัวชี้วัด (Indicator)</label><input id="iN" value="' + esc(it.ind) + '">' +
+    '<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="iP" style="width:auto" ' + (it.status === 'pending' ? 'checked' : '') + '> เก็บไว้รออนุมัติ (ยังไม่ใช้ในการสอบ)</label><div class="row" style="margin-top:14px"><button class="btn" id="iSave">💾 บันทึก</button><button class="btn-ghost" id="iBack">ยกเลิก</button></div></div>');
+  exaBind(); $('#iBack').onclick = function () { exaBank(); };
+  $('#iSave').onclick = function () { var a = $$('[name=iA]').filter(function (x) { return x.checked; })[0];
+    call('adminExamBankSave', { token: ADM.token, item: { id: it.id, q: $('#iQ').value, c: [0, 1, 2, 3, 4].map(function (j) { return $('#iC' + j).value; }), a: a ? a.value : '', img: $('#iI').value, e: $('#iE').value, set: $('#iS').value, cat: $('#iT').value, ind: $('#iN').value, status: $('#iP').checked ? 'pending' : 'approved' } }).then(function (m) { toast(m); EXA.sets = null; exaBank(); }); };
+}
+
 /* ---------------- tasks / certs / leaderboard ---------------- */
 function taskView(u) {
   render('<button class="btn-ghost btn-sm" id="bBack">← แผนที่หน่วย</button><div class="card" style="margin-top:10px"><span class="wtag">📎 ใบงานหน่วย ' + esc(u.code) + '</span><h2>' + esc(u.task.title) + '</h2><div class="content">' + u.task.html + '</div><label>คำตอบ</label><textarea id="tx" rows="6"></textarea><label>แนบรูป (ไม่เกิน 5 MB)</label><input id="tf" type="file" accept="image/*,application/pdf"><button class="btn-earth" style="margin-top:12px" id="bSendT">ส่งใบงาน</button></div>');
@@ -2119,8 +2409,8 @@ function adminOpen() {
   $('#bA').onclick = function () { call('adminLogin', { password: $('#ap').value }).then(function (r) { ADM = r; adminStudents(); }); };
   $('#bH').onclick = function () { ME ? goHome() : showLogin(); };
 }
-function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm ' + (cur === 'd' ? 'on' : '') + '" id="a5">📈 แดชบอร์ด</button><button class="btn-ghost btn-sm ' + (cur === 'w' ? 'on' : '') + '" id="a7">🚨 ติดตามผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 'as' ? 'on' : '') + '" id="a8">📌 มอบหมายงาน</button><button class="btn-ghost btn-sm ' + (cur === 'l' ? 'on' : '') + '" id="a6">🎮 ติวสด</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
-function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a5').onclick = function () { adminDash(); }; $('#a6').onclick = function () { adminLive(); }; $('#a7').onclick = function () { adminWatch(); }; $('#a8').onclick = function () { adminAssign(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
+function adminTabs(cur) { return '<div class="card no-print"><div class="row"><h2 class="grow" style="margin:0">👩‍🏫 หน้าครู</h2><a href="' + esc(ADM.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a></div><div class="wtabs" style="margin-top:10px"><button class="btn-ghost btn-sm ' + (cur === 's' ? 'on' : '') + '" id="a1">📊 ผลผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 't' ? 'on' : '') + '" id="a2">📝 ตรวจใบงาน</button><button class="btn-ghost btn-sm ' + (cur === 'u' ? 'on' : '') + '" id="a4">📚 งานรายหน่วย</button><button class="btn-ghost btn-sm ' + (cur === 'd' ? 'on' : '') + '" id="a5">📈 แดชบอร์ด</button><button class="btn-ghost btn-sm ' + (cur === 'w' ? 'on' : '') + '" id="a7">🚨 ติดตามผู้เรียน</button><button class="btn-ghost btn-sm ' + (cur === 'as' ? 'on' : '') + '" id="a8">📌 มอบหมายงาน</button><button class="btn-ghost btn-sm ' + (cur === 'l' ? 'on' : '') + '" id="a6">🎮 ติวสด</button><button class="btn-ghost btn-sm ' + (cur === 'ex' ? 'on' : '') + '" id="a9">🧑‍💻 ห้องสอบ</button><button class="btn-ghost btn-sm" id="a3">ออกจากหน้าครู</button></div></div>'; }
+function bindTabs() { $('#a1').onclick = function () { adminStudents(); }; $('#a2').onclick = function () { adminTasks(); }; $('#a4').onclick = function () { adminUnits(); }; $('#a5').onclick = function () { adminDash(); }; $('#a6').onclick = function () { adminLive(); }; $('#a9').onclick = function () { clearInterval(EXA.mt); adminExam(); }; $('#a7').onclick = function () { adminWatch(); }; $('#a8').onclick = function () { adminAssign(); }; $('#a3').onclick = function () { ADM = null; ME ? goHome() : showLogin(); }; }
 function adminStudents(room) {
   room = room || '';
   call('adminStudents', { token: ADM.token, room: room }).then(function (list) {
