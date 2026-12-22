@@ -20,7 +20,7 @@ a{color:inherit}.wrap{max-width:1000px;margin:0 auto;padding:14px}
 .mitr{font-family:Mitr,sans-serif}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .set{border:2px solid #e5e7eb;border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;font:inherit}
-.set.on{border-color:#1f2933;box-shadow:0 0 0 3px rgba(31,41,51,.12)}.set b{font:500 17px Mitr,sans-serif;display:block}
+.set.soon{opacity:.55;cursor:default;background:#f8fafc}.set.on{border-color:#1f2933;box-shadow:0 0 0 3px rgba(31,41,51,.12)}.set b{font:500 17px Mitr,sans-serif;display:block}
 .seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{border:1px solid #d6dbe1;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
 .seg button.on{background:#1f2933;color:#fff;border-color:#1f2933}
 .bk-p{--c:var(--p)}.bk-h{--c:var(--h)}.bk-t{--c:var(--t)}
@@ -74,10 +74,11 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
   function home() {
     clearInterval(RUN && RUN.tk); RUN = null;
     var best = load('best') || {};
-    var sets = Object.keys(D.sets).sort().reverse();
+    var sets = Object.keys(D.sets).sort(function (a, b) { return (D.sets[b].ce || b) - (D.sets[a].ce || a); });
     render('<div class="card"><h2 class="mitr" style="margin:0 0 4px">เลือกชุดข้อสอบ</h2><p class="muted small" style="margin:0 0 10px">ข้อสอบ MMT ดูภาพบนสไลด์แล้วตอบ A–D • ข้อภาษาอังกฤษมีคำแปลไทยให้กดดู</p><div class="sets">' +
       '<button class="set' + (ST.set === 'all' ? ' on' : '') + '" data-set="all"><b>🎲 สุ่มรวมทุกชุด</b><span class="small muted">' + D.items.filter(function (i) { return REVIEW || i.conf !== 'r'; }).length + ' ข้อในคลัง</span></button>' +
-      sets.map(function (k) { var s = D.sets[k], n = D.items.filter(function (i) { return i.set === k && (REVIEW || i.conf !== 'r'); }).length; return '<button class="set' + (ST.set === k ? ' on' : '') + '" data-set="' + esc(k) + '"><b>' + esc(s.title) + '</b><span class="small muted">' + n + ' ข้อ • ' + (s.lang === 'th' ? 'ภาษาไทย' : 'ภาษาอังกฤษ') + (best[k] ? ' • ดีสุด ' + best[k] + '%' : '') + '</span></button>'; }).join('') + '</div>' +
+      sets.map(function (k) { var s = D.sets[k], n = D.items.filter(function (i) { return i.set === k && (REVIEW || i.conf !== 'r'); }).length, soon = !n;
+        return '<button class="set' + (ST.set === k ? ' on' : '') + (soon ? ' soon' : '') + '" data-set="' + esc(k) + '"' + (soon ? ' disabled' : '') + '><b>' + esc(s.title) + '</b><span class="small muted">' + (s.round ? 'TGeo ครั้งที่ ' + s.round + ' • ' : '') + 'ค.ศ. ' + esc(s.ce || k) + (s.be ? ' (พ.ศ. ' + s.be + ')' : '') + '<br>' + (soon ? '⏳ กำลังจัดทำ' : n + ' ข้อ • ' + (s.lang === 'th' ? 'ภาษาไทย' : 'ภาษาอังกฤษ') + (best[k] ? ' • ดีสุด ' + best[k] + '%' : '')) + '</span></button>'; }).join('') + '</div>' +
       '<p class="mitr" style="margin:14px 0 6px">เนื้อหา</p><div class="seg" id="segB">' + [['all', 'ทุกเล่ม'], ['p', '🌋 กายภาพ'], ['h', '🏙️ มนุษย์'], ['t', '🛰️ เทคนิค']].map(function (x) { return '<button data-b="' + x[0] + '" class="' + (ST.book === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<p class="mitr" style="margin:14px 0 6px">โหมด</p><div class="seg" id="segM"><button data-m="practice" class="' + (ST.mode === 'practice' ? 'on' : '') + '">📘 ฝึก — เฉลยทันทีทีละข้อ</button><button data-m="exam" class="' + (ST.mode === 'exam' ? 'on' : '') + '">⏱️ สอบจริง — ข้อละ 90 วินาที เฉลยตอนจบ</button></div>' +
       '<div class="row" style="margin-top:16px"><span class="muted grow" id="cnt"></span><button class="btn" id="go">เริ่ม ▶</button></div></div>' +
@@ -125,7 +126,7 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
     $$('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); ST.mode = 'practice'; RUN.i = +a.dataset.go; show(); }; });
   }
   function review() {
-    var sets = Object.keys(D.sets);
+    var sets = Object.keys(D.sets).filter(function (k) { return D.items.some(function (i) { return i.set === k; }); });
     render('<div class="card"><div class="row"><b class="mitr grow">👩‍🏫 ตารางตรวจเฉลยร่าง</b><button class="btn ghost noprint" id="cp">📋 คัดลอกตาราง</button><button class="btn ghost noprint" id="bk">← กลับ</button></div>' +
       '<p class="small muted">🟢 ' + D.items.filter(function (i) { return i.conf === 'g'; }).length + ' • 🟡 ' + D.items.filter(function (i) { return i.conf === 'y'; }).length + ' • 🔴 ' + D.items.filter(function (i) { return i.conf === 'r'; }).length + ' — แจ้งเลขข้อที่ต้องแก้ เช่น "2025 ข้อ 5 = C" แล้วผมจะอัปเดตให้</p>' +
       sets.map(function (k) { return '<h3 class="mitr">' + esc(D.sets[k].title) + '</h3><table><tr><th>ข้อ</th><th>ภาพ</th><th>เฉลยร่าง</th><th>คำอธิบาย</th></tr>' + D.items.filter(function (i) { return i.set === k; }).map(function (it) { var L = letters(it); return '<tr><td>' + it.n + '<br><span class="conf-' + it.conf + '">' + CONF[it.conf] + '</span><br><span class="small muted">' + BOOK[it.b].name + ' ' + esc(it.u) + '</span></td><td style="width:34%"><img src="' + esc(it.img) + '" style="width:100%;border-radius:6px;cursor:zoom-in" data-z="' + esc(it.img) + '"></td><td><b style="font-size:20px">' + L[it.a] + '</b><br>' + esc(it.c[it.a]) + '</td><td class="small">' + esc(it.e) + '</td></tr>'; }).join('') + '</table>'; }).join('') + '</div>');
@@ -134,7 +135,7 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
     $('#cp').onclick = function () { var t = ['ชุด\tข้อ\tเฉลยร่าง\tความมั่นใจ\tหน่วย'].concat(D.items.map(function (it) { return D.sets[it.set].title + '\t' + it.n + '\t' + letters(it)[it.a] + '\t' + CONF[it.conf] + '\t' + BOOK[it.b].name + ' ' + it.u; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { $('#cp').textContent = '✔ คัดลอกแล้ว'; }); };
   }
   if (DEMO) $('#hubLink').href = '../hub/?demo';
-  fetch('mmt.json?v=20261221').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
+  fetch('mmt.json?v=20261222').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
 })();
 </script>
 </body>
