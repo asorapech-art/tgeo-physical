@@ -135,7 +135,7 @@ footer{max-width:1000px;margin:8px auto 30px;padding:0 14px;font-size:12.5px;col
     $('#cp').onclick = function () { var t = ['ชุด\tข้อ\tเฉลยร่าง\tความมั่นใจ\tหน่วย'].concat(D.items.map(function (it) { return D.sets[it.set].title + '\t' + it.n + '\t' + letters(it)[it.a] + '\t' + CONF[it.conf] + '\t' + BOOK[it.b].name + ' ' + it.u; })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { $('#cp').textContent = '✔ คัดลอกแล้ว'; }); };
   }
   if (DEMO) $('#hubLink').href = '../hub/?demo';
-  fetch('mmt.json?v=20261222c').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
+  fetch('mmt.json?v=20261222d').then(function (r) { return r.json(); }).then(function (d) { D = d; if (REVIEW) review(); else home(); }).catch(function () { render('<div class="card">โหลดข้อสอบไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'); });
 })();
 </script>
 </body>
