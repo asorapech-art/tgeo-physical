@@ -996,7 +996,9 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
  */
 (function () {
   if (typeof API === 'undefined') return;
-  var BK = 'คลังข้อสอบ', BH = ['ID', 'Type', 'Questions', 'A', 'B', 'C', 'D', 'E', 'Answer', 'Url รูปภาพ', 'Explanation', 'Set', 'Category', 'Indicator', 'Owner', 'Status', 'Last P', 'Last D', 'Last N', 'Stats Date'];
+  var BK = 'คลังข้อสอบ', BH = ['ID', 'Type', 'Questions', 'A', 'B', 'C', 'D', 'E', 'Answer', 'Url รูปภาพ', 'Url รูปภาพ เสียง', 'Explanation', 'Set', 'Category', 'Indicator', 'Owner', 'Status', 'Review Note', 'Last P', 'Last D', 'Last N', 'Stats Date'];
+  /* คอลัมน์เดียวกับ NR E-Testing: 0 ID 1 Type 2 Questions 3–7 A–E 8 Answer 9 รูป 10 เสียง 11 Explanation 12 Set 13 Category 14 Indicator 15 Owner 16 Status 17 Review 18–21 สถิติ */
+  var cE = 11, cSet = 12, cCat = 13, cInd = 14, cOwn = 15, cSt = 16;
   var RD = 'รอบสอบ', RH = ['รหัสรอบ', 'ชื่อรอบสอบ', 'ชุดข้อสอบ (Set)', 'หมวด (Category) เว้นว่าง = ทุกหมวด', 'จำนวนข้อ (0 = ทั้งชุด)', 'เวลา (นาที)', 'เปิดสอบ', 'ปิดสอบ', 'สอบได้ (ครั้ง)', 'สุ่มลำดับข้อ', 'สุ่มตัวเลือก', 'บังคับเต็มจอ', 'ออกนอกหน้าได้ (ครั้ง) 0 = ไม่จำกัด', 'แสดงผลหลังส่ง (none/score/answer)', 'ผู้มีสิทธิ์สอบ (all / ห้อง / ระดับชั้น / ภายนอก / เลขประจำตัว คั่นด้วย ,)', 'รหัสห้องสอบ (เว้นว่างได้)', 'เกณฑ์ผ่าน (%)', 'สถานะ (เปิด/ปิด)', 'คำชี้แจง', 'สร้างเมื่อ'];
   var RS = 'ผลสอบ', SH2 = ['รหัสการสอบ', 'รหัสรอบ', 'เลขประจำตัว', 'ชื่อ', 'ห้อง/โรงเรียน', 'เริ่ม', 'กำหนดส่ง', 'ส่งเมื่อ', 'สถานะ', 'คะแนน', 'เต็ม', 'ร้อยละ', 'ข้อสอบ (JSON)', 'คำตอบ (JSON)', 'ออกนอกหน้า (ครั้ง)', 'บันทึกเหตุการณ์ (JSON)', 'สัญญาณล่าสุด', 'ทำแล้ว (ข้อ)', 'ต่อเวลา (นาที)', 'อุปกรณ์'];
   var GRACE = 90, ONLINE = 75, IDEMO = typeof __mock !== 'undefined' || typeof DriveApp === 'undefined';
@@ -1011,8 +1013,8 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     bankCache = rows(BK, BH).filter(function (r) { return r[0] !== ''; }).map(function (r, i) { return { row: i + 2, r: r }; });
     return bankCache;
   };
-  var setsOf = function (r) { return String(r[11] || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
-  var approved = function (r) { var s = String(r[15] || '').toLowerCase(); return s === '' || s === 'approved' || s === 'อนุมัติ'; };
+  var setsOf = function (r) { return String(r[cSet] || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
+  var approved = function (r) { var s = String(r[cSt] || '').toLowerCase(); return s === '' || s === 'approved' || s === 'อนุมัติ'; };
   var opts = function (r) { var o = []; for (var i = 0; i < 5; i++) if (String(r[3 + i]).trim() !== '') o.push(i); return o; };
   var ansIdx = function (r) { return LET.indexOf(String(r[8]).trim().toUpperCase().charAt(0)); };
   var stuRow = function (id) { var f = findRow(sheet('STU'), id); return f ? f.values : null; };
@@ -1052,7 +1054,7 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     var qs = safe(x.r[12]).q || [], ans = safe(x.r[13]), byId = {};
     bankAll().forEach(function (b) { byId[String(b.r[0])] = b.r; });
     return qs.map(function (q, i) { var b = byId[q.id]; if (!b) return null; var mine = ans[q.id], key = q.o.indexOf(ansIdx(b));
-      return { n: i + 1, q: String(b[2]), img: String(b[9] || ''), c: q.o.map(function (k) { return String(b[3 + k]); }), mine: mine === undefined ? null : mine, key: key, ok: mine === key, e: String(b[10] || '') }; }).filter(Boolean);
+      return { n: i + 1, q: String(b[2]), img: String(b[9] || ''), c: q.o.map(function (k) { return String(b[3 + k]); }), mine: mine === undefined ? null : mine, key: key, ok: mine === key, e: String(b[cE] || '') }; }).filter(Boolean);
   };
   var result = function (x, rd) {
     var o = { sid: String(x.r[0]), status: String(x.r[8]), score: num(x.r[9]), full: num(x.r[10]), pct: num(x.r[11]), pass: num(x.r[11]) >= rd.pass, passPct: rd.pass, show: rd.show, title: rd.title, leave: num(x.r[14]) };
@@ -1094,7 +1096,7 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
         if (my.length >= rd.attempts) throw new Error('ใช้สิทธิ์สอบครบ ' + rd.attempts + ' ครั้งแล้ว');
         if (rd.key && String(p.key || '').trim().toUpperCase() !== rd.key.trim().toUpperCase()) throw new Error('รหัสห้องสอบไม่ถูกต้อง');
         var sets = rd.set.split(',').map(function (s) { return s.trim(); }).filter(String), cats = rd.cat.split(',').map(function (s) { return s.trim(); }).filter(String);
-        var pool = bankAll().filter(function (b) { var bs = setsOf(b.r); return approved(b.r) && opts(b.r).length >= 2 && ansIdx(b.r) >= 0 && sets.some(function (s) { return bs.indexOf(s) >= 0; }) && (!cats.length || cats.some(function (c) { return String(b.r[12]).indexOf(c) === 0; })); });
+        var pool = bankAll().filter(function (b) { var bs = setsOf(b.r); return approved(b.r) && opts(b.r).length >= 2 && ansIdx(b.r) >= 0 && sets.some(function (s) { return bs.indexOf(s) >= 0; }) && (!cats.length || cats.some(function (c) { return String(b.r[cCat]).indexOf(c) === 0; })); });
         if (!pool.length) throw new Error('ชุดข้อสอบนี้ยังไม่มีข้อสอบในคลัง แจ้งครู');
         if (rd.shuffleQ || (rd.count && rd.count < pool.length)) pool = shuffleArr(pool);
         if (rd.count && rd.count < pool.length) pool = pool.slice(0, rd.count);
@@ -1153,14 +1155,14 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
 
   /* ---------------- ครู: คลังข้อสอบ ---------------- */
   var bankItem = function (b, full) {
-    var r = b.r, o = { id: String(r[0]), q: String(r[2]), c: [3, 4, 5, 6, 7].map(function (i) { return String(r[i]); }), a: String(r[8]), img: String(r[9] || ''), set: String(r[11] || ''), cat: String(r[12] || ''), ind: String(r[13] || ''), owner: String(r[14] || ''), status: String(r[15] || ''), p: r[16] === '' ? '' : num(r[16]), d: r[17] === '' ? '' : num(r[17]), n: num(r[18]) };
-    if (full) o.e = String(r[10] || ''); else o.e = String(r[10] || '').slice(0, 140);
+    var r = b.r, o = { id: String(r[0]), q: String(r[2]), c: [3, 4, 5, 6, 7].map(function (i) { return String(r[i]); }), a: String(r[8]), img: String(r[9] || ''), set: String(r[cSet] || ''), cat: String(r[cCat] || ''), ind: String(r[cInd] || ''), owner: String(r[cOwn] || ''), status: String(r[cSt] || ''), p: r[18] === '' ? '' : num(r[18]), d: r[19] === '' ? '' : num(r[19]), n: num(r[20]) };
+    if (full) o.e = String(r[cE] || ''); else o.e = String(r[cE] || '').slice(0, 140);
     return o;
   };
   API.adminExamSets = function (p) {
     admin(p.token); bankCache = null;
     var sets = {}, cats = {}, total = 0, pend = 0;
-    bankAll().forEach(function (b) { total++; if (!approved(b.r)) pend++; setsOf(b.r).forEach(function (s) { sets[s] = (sets[s] || 0) + 1; }); var c = String(b.r[12] || ''); if (c) cats[c] = (cats[c] || 0) + 1; });
+    bankAll().forEach(function (b) { total++; if (!approved(b.r)) pend++; setsOf(b.r).forEach(function (s) { sets[s] = (sets[s] || 0) + 1; }); var c = String(b.r[cCat] || ''); if (c) cats[c] = (cats[c] || 0) + 1; });
     return { total: total, pending: pend, sets: Object.keys(sets).sort().map(function (k) { return { name: k, n: sets[k] }; }), cats: Object.keys(cats).sort().map(function (k) { return { name: k, n: cats[k] }; }) };
   };
   API.adminExamBank = function (p) {
@@ -1183,9 +1185,9 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
       bankCache = null; var s = tab(BK, BH), L = bankAll(), id = String(it.id || '').trim(), hit = null;
       if (id) L.forEach(function (b) { if (String(b.r[0]) === id) hit = b; });
       var row = hit ? hit.r.slice() : BH.map(function () { return ''; });
-      if (!hit) { var mx = 0; L.forEach(function (b) { var n = Number(b.r[0]); if (n > mx) mx = n; }); row[0] = id || String(mx ? mx + 1 : 90001); row[1] = 'single'; row[14] = 'ครู'; }
-      row[2] = q; for (var i = 0; i < 5; i++) row[3 + i] = c[i] || ''; row[8] = a; row[9] = String(it.img || '').trim(); row[10] = String(it.e || ''); row[11] = String(it.set || '').trim(); row[12] = String(it.cat || '').trim(); row[13] = String(it.ind || '').trim();
-      row[15] = it.status === 'pending' ? 'pending' : 'approved';
+      if (!hit) { var mx = 0; L.forEach(function (b) { var n = Number(b.r[0]); if (n > mx) mx = n; }); row[0] = id || String(mx ? mx + 1 : 90001); row[1] = 'single'; row[cOwn] = 'ครู'; }
+      row[2] = q; for (var i = 0; i < 5; i++) row[3 + i] = c[i] || ''; row[8] = a; row[9] = String(it.img || '').trim(); row[cE] = String(it.e || ''); row[cSet] = String(it.set || '').trim(); row[cCat] = String(it.cat || '').trim(); row[cInd] = String(it.ind || '').trim();
+      row[cSt] = it.status === 'pending' ? 'pending' : 'approved';
       if (hit) s.getRange(hit.row, 1, 1, BH.length).setValues([row]); else s.appendRow(row);
       bankCache = null; return 'บันทึกข้อ ' + row[0] + ' แล้ว';
     });
@@ -1196,7 +1198,7 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
   };
   API.adminExamBankStatus = function (p) {
     admin(p.token);
-    return locked(function () { bankCache = null; var ids = [].concat(p.ids || p.id || []).map(String), s = tab(BK, BH), n = 0; bankAll().forEach(function (b) { if (ids.indexOf(String(b.r[0])) >= 0) { s.getRange(b.row, 16).setValue(p.status === 'pending' ? 'pending' : 'approved'); n++; } }); bankCache = null; return 'ปรับสถานะ ' + n + ' ข้อ'; });
+    return locked(function () { bankCache = null; var ids = [].concat(p.ids || p.id || []).map(String), s = tab(BK, BH), n = 0; bankAll().forEach(function (b) { if (ids.indexOf(String(b.r[0])) >= 0) { s.getRange(b.row, cSt + 1).setValue(p.status === 'pending' ? 'pending' : 'approved'); n++; } }); bankCache = null; return 'ปรับสถานะ ' + n + ' ข้อ'; });
   };
   var parseCsv = function (t) {
     var out = [], row = [], cur = '', q = false, i = 0, ch;
@@ -1312,6 +1314,6 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
   API.adminExamSaveStats = function (p) {
     admin(p.token); var a = API.adminExamAnalysis(p);
     return locked(function () { bankCache = null; var s = tab(BK, BH), m = {}, c = 0; a.items.forEach(function (it) { m[it.id] = it; });
-      bankAll().forEach(function (b) { var it = m[String(b.r[0])]; if (it) { s.getRange(b.row, 17, 1, 4).setValues([[it.p, it.r, it.n, new Date()]]); c++; } }); bankCache = null; return 'บันทึกค่า p, r ลงคลัง ' + c + ' ข้อ'; });
+      bankAll().forEach(function (b) { var it = m[String(b.r[0])]; if (it) { s.getRange(b.row, 19, 1, 4).setValues([[it.p, it.r, it.n, new Date()]]); c++; } }); bankCache = null; return 'บันทึกค่า p, r ลงคลัง ' + c + ' ข้อ'; });
   };
 })();
