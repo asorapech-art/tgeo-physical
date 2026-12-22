@@ -346,7 +346,6 @@ body.imgedit img.imgnew{outline-color:#16a34a}
 .exgrid button{height:40px;border-radius:10px;background:#f1f5f9;color:var(--ink);border:2px solid transparent;font-weight:600;position:relative}
 .exgrid button.a{background:#1e3a8a;color:#fff}.exgrid button.cur{border-color:#f59e0b}.exgrid button.f::after{content:"🚩";position:absolute;top:-8px;right:-4px;font-size:12px}
 .exwall{position:fixed;inset:0;z-index:9000;background:#0f172acc;display:grid;place-items:center;padding:16px}
-#exWm{position:fixed;inset:-20%;z-index:8000;pointer-events:none;display:flex;flex-wrap:wrap;gap:60px 80px;transform:rotate(-24deg);opacity:.07;font:600 20px Sarabun,sans-serif;color:#000;overflow:hidden}
 body.exam-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.exam-on header{display:none}
 @media print{body.exam-on *{display:none!important}}
@@ -355,7 +354,28 @@ body.exam-on header{display:none}
 .exform2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .exstat{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.exstat div{background:#f5ede2;border-radius:12px;padding:8px;text-align:center}.exstat b{display:block;font:600 20px Mitr,sans-serif}.exstat small{font-size:13px}
 .exbank{border-bottom:1px solid var(--line);padding:10px 0}
-.exbank{border-bottom:1px solid var(--line);padding:10px 0}
 .exgrp summary{cursor:pointer;list-style:none}.exgrp summary::-webkit-details-marker{display:none}
 .exsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
 .exset{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#eef2ff;border:1.5px solid #c7d2fe;border-radius:14px;padding:10px 12px;color:var(--ink)}.exset b{font:500 16px Mitr,sans-serif}.exset small{font-size:13px;color:var(--muted)}
+/* โทนสีหน้าจอสอบ 5 แบบ */
+body.exam-on,body.exam-on[data-exam-theme="classic"]{--ex-bg:#eef2f9;--ex-s:#fff;--ex-s2:#f4f6fb;--ex-b:#d5dbe8;--ex-t:#0f1b3d;--ex-m:#5b6680;--ex-a:#00236f;--ex-oa:#fff;--ex-as:#e3e9f7}
+body.exam-on[data-exam-theme="sage"]{--ex-bg:#e7eee3;--ex-s:#f8fbf5;--ex-s2:#eef3ea;--ex-b:#c9d6c1;--ex-t:#1f2a1c;--ex-m:#5c6b55;--ex-a:#3f6b3a;--ex-oa:#fff;--ex-as:#dde9d7}
+body.exam-on[data-exam-theme="sepia"]{--ex-bg:#efe4cf;--ex-s:#fbf4e6;--ex-s2:#f4ead6;--ex-b:#dccaa6;--ex-t:#3b2f22;--ex-m:#7a6650;--ex-a:#8a4f1d;--ex-oa:#fff;--ex-as:#f0dfc2}
+body.exam-on[data-exam-theme="night"]{--ex-bg:#0d1220;--ex-s:#161d2e;--ex-s2:#1e2739;--ex-b:#2d3850;--ex-t:#e6e9f2;--ex-m:#9aa4ba;--ex-a:#8ab4ff;--ex-oa:#0d1220;--ex-as:#24345a;color-scheme:dark}
+body.exam-on[data-exam-theme="contrast"]{--ex-bg:#000;--ex-s:#000;--ex-s2:#121212;--ex-b:#fff;--ex-t:#fff;--ex-m:#e6e6e6;--ex-a:#ffd400;--ex-oa:#000;--ex-as:#3a3000;color-scheme:dark}
+body.exam-on{background:var(--ex-bg);color:var(--ex-t)}
+body.exam-on main .card,body.exam-on .exwall .card{background:var(--ex-s);color:var(--ex-t);border-color:var(--ex-b)}
+body.exam-on .small,body.exam-on .muted{color:var(--ex-m)}
+body.exam-on .exbar{background:var(--ex-a);color:var(--ex-oa)}body.exam-on .exbar .small{color:inherit}
+body.exam-on .exopt{background:var(--ex-s2);border-color:var(--ex-b);color:var(--ex-t)}
+body.exam-on .exopt .exl{background:var(--ex-as);color:var(--ex-t)}
+body.exam-on .exopt.on{border-color:var(--ex-a);background:var(--ex-as)}body.exam-on .exopt.on .exl{background:var(--ex-a);color:var(--ex-oa)}
+body.exam-on .exgrid button{background:var(--ex-s2);color:var(--ex-t);border-color:var(--ex-b)}body.exam-on .exgrid button.a{background:var(--ex-a);color:var(--ex-oa)}
+body.exam-on .btn{background:var(--ex-a);color:var(--ex-oa)}body.exam-on .btn-ghost{background:var(--ex-s2);color:var(--ex-t);border-color:var(--ex-b)}
+body.exam-on[data-exam-theme="contrast"] .exopt,body.exam-on[data-exam-theme="contrast"] main .card{border-width:2px}
+body.exam-on footer{background:transparent;color:var(--ex-m)}
+.exright{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.exwho{background:rgba(255,255,255,.18);border-radius:10px;padding:3px 10px;font-weight:600;font-size:14px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exwho small{margin-left:6px;opacity:.85;font-weight:400}
+.exthb{background:rgba(255,255,255,.2);color:inherit;border:0;border-radius:12px;padding:6px 10px;font-size:20px}
+#exThP{position:fixed;top:86px;right:12px;z-index:9100;background:var(--ex-s,#fff);color:var(--ex-t,#222);border:1px solid var(--ex-b,#ddd);border-radius:16px;padding:12px;box-shadow:0 10px 30px #0004}
+.exsw{display:flex;gap:10px;margin-top:8px}.exsw button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;padding:0}.exsw i{width:36px;height:36px;border-radius:50%;border:2px solid var(--ex-b,#ccc)}.exsw button.on i{box-shadow:0 0 0 3px var(--ex-a,#00236f)}.exsw small{font-size:11px;white-space:nowrap}

@@ -1910,8 +1910,7 @@ function examRun(d) {
   EX = { sid: d.sid, title: d.title, q: d.questions, ans: d.answers || {}, i: 0, flag: {}, dl: d.deadline, off: d.now - Date.now(), leave: d.leave || 0, max: d.maxLeave, fs: d.fullscreen, away: false, dirty: false, name: d.name, idShow: d.sidShow, busy: false };
   var firstOpen = EX.q.map(function (q) { return EX.ans[q.id]; }).indexOf(undefined); EX.i = firstOpen < 0 ? 0 : firstOpen;
   document.body.classList.add('exam-on');
-  var wm = document.createElement('div'); wm.id = 'exWm'; wm.setAttribute('aria-hidden', 'true');
-  wm.innerHTML = new Array(40).join('<span>' + esc(EX.name + ' • ' + EX.idShow) + '</span>'); document.body.appendChild(wm);
+  exThemeSet(load('tgeo_extheme') || 'classic');
   EX.h = {
     vis: function () { if (document.hidden) exAway('hidden', 'ซ่อนหน้าเว็บ/สลับแอป'); else exBack(); },
     blur: function () { setTimeout(function () { if (EX && !document.hasFocus()) exAway('blur', 'ออกนอกหน้าต่าง'); }, 400); },
@@ -1932,13 +1931,22 @@ function examRun(d) {
   if (EX.fs && !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) exEvent('nofs', 'อุปกรณ์ไม่รองรับเต็มจอ');
   exDraw();
 }
+var EX_THEMES = [{ id: 'classic', name: 'ฟ้าคลาสสิก', s: '#ffffff', a: '#00236f' }, { id: 'sage', name: 'เขียวถนอมตา', s: '#f8fbf5', a: '#3f6b3a' }, { id: 'sepia', name: 'ซีเปีย', s: '#fbf4e6', a: '#8a4f1d' }, { id: 'night', name: 'กลางคืน', s: '#161d2e', a: '#8ab4ff' }, { id: 'contrast', name: 'คอนทราสต์สูง', s: '#000000', a: '#ffd400' }];
+function exThemeSet(id) { if (!EX_THEMES.some(function (t) { return t.id === id; })) id = 'classic'; document.body.setAttribute('data-exam-theme', id); store('tgeo_extheme', id); }
+function exThemePick() {
+  var old = $('#exThP'); if (old) return old.remove();
+  var cur = document.body.getAttribute('data-exam-theme') || 'classic', w = document.createElement('div'); w.id = 'exThP';
+  w.innerHTML = '<b>โทนสีหน้าจอสอบ</b><div class="exsw">' + EX_THEMES.map(function (t) { return '<button data-th="' + t.id + '" class="' + (t.id === cur ? 'on' : '') + '"><i style="background:linear-gradient(90deg,' + t.s + ' 50%,' + t.a + ' 50%)"></i><small>' + t.name + '</small></button>'; }).join('') + '</div>';
+  document.body.appendChild(w);
+  $$('#exThP [data-th]').forEach(function (b) { b.onclick = function () { exThemeSet(b.dataset.th); w.remove(); toast('เปลี่ยนเป็นโทน ' + b.textContent); }; });
+}
 function exCleanup() {
   if (!EX) return; clearInterval(EX.tm); clearInterval(EX.sv);
   document.removeEventListener('visibilitychange', EX.h.vis); window.removeEventListener('blur', EX.h.blur); window.removeEventListener('focus', EX.h.focus);
   document.removeEventListener('fullscreenchange', EX.h.fs); document.removeEventListener('webkitfullscreenchange', EX.h.fs);
   ['copy', 'cut', 'paste', 'contextmenu', 'selectstart', 'dragstart'].forEach(function (t) { document.removeEventListener(t, EX.h.block); });
   document.removeEventListener('keydown', EX.h.key); window.removeEventListener('beforeunload', EX.h.unload);
-  document.body.classList.remove('exam-on'); ['#exWm', '#exFsW', '#exWarn'].forEach(function (s) { var n = $(s); if (n) n.remove(); });
+  document.body.classList.remove('exam-on'); document.body.removeAttribute('data-exam-theme'); ['#exFsW', '#exWarn', '#exThP'].forEach(function (s) { var n = $(s); if (n) n.remove(); });
   EX = null; exFsExit();
 }
 function exAway(type, detail) {
@@ -1982,7 +1990,7 @@ function exTick() {
 }
 function exDraw() {
   if (!EX) return; var q = EX.q[EX.i], n = EX.q.length, done = EX.q.filter(function (x) { return EX.ans[x.id] !== undefined; }).length;
-  render('<div class="exbar"><div class="grow"><b class="mitr">' + esc(EX.title) + '</b><div class="small">ทำแล้ว ' + done + '/' + n + ' • ออกนอกหน้า <b id="exLeave">' + EX.leave + '</b>' + (EX.max ? '/' + EX.max : '') + ' ครั้ง • <span id="exSaved">บันทึกอัตโนมัติ</span></div></div><div class="exclock">⏱ <b id="exClock">--:--</b></div></div>' +
+  render('<div class="exbar"><div class="grow"><b class="mitr">' + esc(EX.title) + '</b><div class="small">ทำแล้ว ' + done + '/' + n + ' • ออกนอกหน้า <b id="exLeave">' + EX.leave + '</b>' + (EX.max ? '/' + EX.max : '') + ' ครั้ง • <span id="exSaved">บันทึกอัตโนมัติ</span></div></div><div class="exright"><div class="exwho">👤 ' + esc(EX.name) + '<small>' + esc(EX.idShow) + '</small></div><div class="row" style="gap:6px;justify-content:flex-end"><button class="exthb" id="exTh" aria-label="เปลี่ยนโทนสีหน้าจอ">🎨</button><div class="exclock">⏱ <b id="exClock">--:--</b></div></div></div></div>' +
     '<div class="card exq"><div class="row"><b class="grow">ข้อ ' + (EX.i + 1) + ' / ' + n + '</b><button class="btn-ghost btn-sm ' + (EX.flag[q.id] ? 'on' : '') + '" id="exFlag">🚩 ' + (EX.flag[q.id] ? 'ทำเครื่องหมายไว้' : 'ทำเครื่องหมาย') + '</button></div>' +
     '<div class="exqt">' + esc(q.q).replace(/\n/g, '<br>') + '</div>' + (q.img ? '<img class="eximg" src="' + esc(exImgUrl(q.img)) + '" alt="ภาพประกอบโจทย์" draggable="false">' : '') +
     '<div class="exopts">' + q.c.map(function (c, k) { return '<button class="exopt ' + (EX.ans[q.id] === k ? 'on' : '') + '" data-k="' + k + '"><span class="exl">' + 'ABCDE'.charAt(k) + '</span><span>' + esc(c) + '</span></button>'; }).join('') + '</div>' +
@@ -1991,6 +1999,7 @@ function exDraw() {
   exTick();
   $$('.exopt').forEach(function (b) { b.onclick = function () { EX.ans[q.id] = Number(b.dataset.k); EX.dirty = true; clearTimeout(EX.dt); EX.dt = setTimeout(function () { exSave(true); }, 2500); exDraw(); }; });
   $$('.exgrid button').forEach(function (b) { b.onclick = function () { EX.i = Number(b.dataset.j); exDraw(); }; });
+  $('#exTh').onclick = exThemePick;
   $('#exFlag').onclick = function () { EX.flag[q.id] = !EX.flag[q.id]; exDraw(); };
   $('#exPrev').onclick = function () { if (EX.i) { EX.i--; exDraw(); } };
   if ($('#exNext')) $('#exNext').onclick = function () { EX.i++; exDraw(); };
