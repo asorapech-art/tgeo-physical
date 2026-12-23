@@ -603,17 +603,17 @@ var SCR = { data: {}, key: '', st: null };
 function scrHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return 'q' + (h >>> 0).toString(36); }
 function scrText(q) { var c = q.cloneNode(true); $$('.say,.scrbtn,.pill', c).forEach(function (x) { x.remove(); }); return c.textContent.replace(/🔈/g, '').replace(/\s+/g, ' ').trim(); }
 function scrScan(root) {
-  $$('.w > .q, .exqt', root || document).forEach(function (q) {
+  $$('.w > .q', root || document).forEach(function (q) {
     if (q.closest('.no-scr,#scr')) return;
     var at = q.nextElementSibling && q.nextElementSibling.tagName === 'IMG' ? q.nextElementSibling : q;
     if (at.nextElementSibling && at.nextElementSibling.classList.contains('scrbtn')) return;
     var b = document.createElement('button'); b.type = 'button'; b.className = 'scrbtn no-say'; b.dataset.k = scrHash(scrText(q).replace(/^\d+\.\s*/, ''));
-    b.innerHTML = '✏️ กระดาษทด' + (SCR.data[b.dataset.k] && SCR.data[b.dataset.k].s.length ? ' <i>•</i>' : '');
+    b.textContent = '✏️'; b.title = 'กระดาษทด'; b.setAttribute('aria-label', 'กระดาษทด'); b.classList.toggle('has', !!(SCR.data[b.dataset.k] && SCR.data[b.dataset.k].s.length));
     b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); scrOpen(b.dataset.k, scrText(q)); };
     at.insertAdjacentElement('afterend', b);
   });
 }
-(function () { try { new MutationObserver(function () { clearTimeout(SCR.t); SCR.t = setTimeout(function () { scrScan(document.getElementById('main') || document.body); var ex = $$('.exqt'); if (SCR.el && ex.length === 1) { var k = scrHash(scrText(ex[0])); if (k !== SCR.key) SCR.go(k, scrText(ex[0])); } if (SCR.el && !$$('.scrbtn').length) SCR.close(); }, 150); }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); } catch (e) {} })();
+(function () { try { new MutationObserver(function () { clearTimeout(SCR.t); SCR.t = setTimeout(function () { scrScan(document.getElementById('main') || document.body); var ex = $$('.exqt'); if (SCR.el && ex.length === 1) { var k = scrHash(scrText(ex[0])); if (k !== SCR.key) SCR.go(k, scrText(ex[0])); } if (SCR.el && !$$('.scrbtn').length && !ex.length) SCR.close(); }, 150); }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); } catch (e) {} })();
 function scrOpen(key, qtext) {
   if (SCR.el) return SCR.go(key, qtext);
   SCR.key = key; var D = SCR.data[key] = SCR.data[key] || { s: [], redo: [], bg: 'grid' };
@@ -676,7 +676,7 @@ function scrOpen(key, qtext) {
     evs.forEach(function (x) { var q = pt(x), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) > 0.6) cur.p.push(q); });
     if (cur.t === 'hl') redraw(); else paint(cur, Math.max(1, n0 - 1));
   });
-  var end = function (e) { if (!cur || e.pointerId !== cur.id) return; cur = null; ui(); };
+  var end = function (e) { if (!cur || e.pointerId !== cur.id) return; cur = null; ui(); scrMark(); };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
   ['touchstart', 'touchmove', 'gesturestart', 'contextmenu'].forEach(function (k) { cv.addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); });
   el.addEventListener('click', function (e) {
@@ -704,7 +704,7 @@ function scrOpen(key, qtext) {
   SCR.close = function () { window.removeEventListener('resize', onRs); el.remove(); SCR.el = null; ['l', 'r', 'b', 'f'].forEach(function (d) { document.body.classList.remove('scr-dock-' + d); }); scrMark(); };
   ui(); dockApply(); scrMark();
 }
-function scrMark() { $$('.scrbtn').forEach(function (b) { var d = SCR.data[b.dataset.k], has = d && d.s.length; b.innerHTML = '✏️ กระดาษทด' + (has ? ' <i>•</i>' : ''); b.classList.toggle('on', !!SCR.el && b.dataset.k === SCR.key); }); }
+function scrMark() { $$('.scrbtn').forEach(function (b) { var d = SCR.data[b.dataset.k]; b.classList.toggle('has', !!(d && d.s.length)); b.classList.toggle('on', !!SCR.el && b.dataset.k === SCR.key); }); var x = $('#exScr'), q = $('.exqt'); if (x && q) { var d2 = SCR.data[scrHash(scrText(q))]; x.classList.toggle('on', !!SCR.el); x.classList.toggle('has', !!(d2 && d2.s.length)); } }
 /* ---------------- /กระดาษทด ---------------- */
 
 /* ---------------- content ---------------- */
@@ -2211,7 +2211,7 @@ function exTick() {
 }
 function exDraw() {
   if (!EX) return; var q = EX.q[EX.i], n = EX.q.length, done = EX.q.filter(function (x) { return EX.ans[x.id] !== undefined; }).length;
-  render('<div class="exbar"><div class="grow"><b class="mitr">' + esc(EX.title) + '</b><div class="small">ทำแล้ว ' + done + '/' + n + ' • ออกนอกหน้า <b id="exLeave">' + EX.leave + '</b>' + (EX.max ? '/' + EX.max : '') + ' ครั้ง • <span id="exSaved">บันทึกอัตโนมัติ</span></div></div><div class="exright"><div class="exwho">👤 ' + esc(EX.name) + '<small>' + esc(EX.idShow) + '</small></div><div class="row" style="gap:6px;justify-content:flex-end"><button class="exthb" id="exTh" aria-label="เปลี่ยนโทนสีหน้าจอ">🎨</button><div class="exclock">⏱ <b id="exClock">--:--</b></div></div></div></div>' +
+  render('<div class="exbar"><div class="grow"><b class="mitr">' + esc(EX.title) + '</b><div class="small">ทำแล้ว ' + done + '/' + n + ' • ออกนอกหน้า <b id="exLeave">' + EX.leave + '</b>' + (EX.max ? '/' + EX.max : '') + ' ครั้ง • <span id="exSaved">บันทึกอัตโนมัติ</span></div></div><div class="exright"><div class="exwho">👤 ' + esc(EX.name) + '<small>' + esc(EX.idShow) + '</small></div><div class="row" style="gap:6px;justify-content:flex-end"><button class="exthb" id="exScr" aria-label="กระดาษทด" title="กระดาษทด">✏️</button><button class="exthb" id="exTh" aria-label="เปลี่ยนโทนสีหน้าจอ">🎨</button><div class="exclock">⏱ <b id="exClock">--:--</b></div></div></div></div>' +
     '<div class="card exq"><div class="row"><b class="grow">ข้อ ' + (EX.i + 1) + ' / ' + n + '</b><button class="btn-ghost btn-sm ' + (EX.flag[q.id] ? 'on' : '') + '" id="exFlag">🚩 ' + (EX.flag[q.id] ? 'ทำเครื่องหมายไว้' : 'ทำเครื่องหมาย') + '</button></div>' +
     '<div class="exqt">' + esc(q.q).replace(/\n/g, '<br>') + '</div>' + (q.img ? '<img class="eximg" src="' + esc(exImgUrl(q.img)) + '" alt="ภาพประกอบโจทย์" draggable="false">' : '') +
     '<div class="exopts">' + q.c.map(function (c, k) { return '<button class="exopt ' + (EX.ans[q.id] === k ? 'on' : '') + '" data-k="' + k + '"><span class="exl">' + 'ABCDE'.charAt(k) + '</span><span>' + esc(c) + '</span></button>'; }).join('') + '</div>' +
@@ -2221,6 +2221,8 @@ function exDraw() {
   $$('.exopt').forEach(function (b) { b.onclick = function () { EX.ans[q.id] = Number(b.dataset.k); EX.dirty = true; clearTimeout(EX.dt); EX.dt = setTimeout(function () { exSave(true); }, 2500); exDraw(); }; });
   $$('.exgrid button').forEach(function (b) { b.onclick = function () { EX.i = Number(b.dataset.j); exDraw(); }; });
   $('#exTh').onclick = exThemePick;
+  $('#exScr').onclick = function () { var q = $('.exqt'); if (SCR.el) SCR.close(); else if (q) scrOpen(scrHash(scrText(q)), scrText(q)); };
+  scrMark();
   $('#exFlag').onclick = function () { EX.flag[q.id] = !EX.flag[q.id]; exDraw(); };
   $('#exPrev').onclick = function () { if (EX.i) { EX.i--; exDraw(); } };
   if ($('#exNext')) $('#exNext').onclick = function () { EX.i++; exDraw(); };
