@@ -2202,7 +2202,7 @@ function plCalc(st) {
     var ok = r.sets.every(function (s) { return (pool[s] || []).length > (used[s] || 0); });
     if (ok) { r.sets.forEach(function (s) { used[s] = (used[s] || 0) + 1; }); out.auto[r.d] = 1; }
   });
-  PLAN.forEach(function (r) { if (r.bk === '1' && r.u && typeof passed === 'function' && passed(r.u, 'post')) out.auto[r.d] = 1; });
+  PLAN.forEach(function (r) { if (!r.u) return; var U = (st.units || {})[r.bk || '1'] || {}; if (U[r.u] || (st.local && r.bk === '1' && typeof passed === 'function' && passed(r.u, 'post'))) out.auto[r.d] = 1; });
   PLAN.forEach(function (r) { if (st.done[r.d] || out.auto[r.d]) { out.done[r.d] = 1; out.doneN++; } else if (r.d < out.day) out.overdue.push(r); });
   return out;
 }
@@ -2258,10 +2258,10 @@ function planAuto() { /* เปิดแอปมา: ถ้าสมัคร�
 function exaPlan() {
   Promise.all([PLAN ? Promise.resolve(PLAN) : fetch('content/plan100.json?v=' + CFG_VER()).then(function (r) { return r.json(); }), call('adminPlanList', { token: ADM.token })]).then(function (x) {
     PLAN = x[0]; var today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-    var L = x[1].map(function (s) { var c = plCalc({ start: s.start, today: today, done: s.done, subs: s.subs }); s.c = c; return s; }).sort(function (a, b) { return b.c.overdue.length - a.c.overdue.length; });
+    var L = x[1].map(function (s) { var c = plCalc({ start: s.start, today: today, done: s.done, subs: s.subs, units: s.units }); s.c = c; return s; }).sort(function (a, b) { return b.c.overdue.length - a.c.overdue.length; });
     render(adminTabs('ex') + exaNav('p') + '<div class="card"><div class="row"><h2 class="grow" style="margin:0">📅 100 วัน กับฝัน • สมัครแล้ว ' + L.length + ' คน</h2><button class="btn-ghost btn-sm" id="ppCp">📋 คัดลอกตาราง</button></div><p class="small muted">เรียงจากค้างมากไปน้อย • นับงานในห้องสอบให้อัตโนมัติเมื่อนักเรียนส่งชุดตามแผน</p>' +
-      '<div class="tablewrap"><table><tr><th>ชื่อ</th><th>ห้อง</th><th>เริ่ม</th><th>วันที่</th><th>ทำแล้ว</th><th>ค้าง</th><th>อัปเดต</th><th></th></tr>' + L.map(function (s) { return '<tr><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + '</small></td><td>' + esc(s.room) + '</td><td>' + esc(s.start) + '</td><td>' + s.c.day + '</td><td>' + s.c.doneN + '</td><td>' + (s.c.overdue.length ? '<b style="color:var(--bad)">' + s.c.overdue.length + '</b>' : '0') + '</td><td class="small">' + esc(s.updated) + '</td><td><button class="btn-ghost btn-sm" data-pr="' + esc(s.id) + '">ลบ</button></td></tr>'; }).join('') + '</table></div></div>');
-    exaBind();
+      '<div id="ppBooks" class="card" style="background:#faf5ee;margin:10px 0"><span class="small muted">กำลังโหลดการเชื่อมเล่ม 2–3…</span></div><div class="tablewrap"><table><tr><th>ชื่อ</th><th>ห้อง</th><th>เริ่ม</th><th>วันที่</th><th>ทำแล้ว</th><th>ค้าง</th><th>อัปเดต</th><th></th></tr>' + L.map(function (s) { return '<tr><td>' + esc(s.name) + '<br><small class="muted">' + esc(s.id) + '</small></td><td>' + esc(s.room) + '</td><td>' + esc(s.start) + '</td><td>' + s.c.day + '</td><td>' + s.c.doneN + '</td><td>' + (s.c.overdue.length ? '<b style="color:var(--bad)">' + s.c.overdue.length + '</b>' : '0') + '</td><td class="small">' + esc(s.updated) + '</td><td><button class="btn-ghost btn-sm" data-pr="' + esc(s.id) + '">ลบ</button></td></tr>'; }).join('') + '</table></div></div>');
+    exaBind(); plBooksBox();
     $('#ppCp').onclick = function () { var t = ['เลขประจำตัว\tชื่อ\tห้อง\tวันเริ่ม\tวันที่\tทำแล้ว\tค้าง'].concat(L.map(function (s) { return [s.id, s.name, s.room, s.start, s.c.day, s.c.doneN, s.c.overdue.length].join('\t'); })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }); };
     $$('[data-pr]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ยืนยัน?'; return; } call('adminPlanReset', { token: ADM.token, id: b.dataset.pr }).then(function (m) { toast(m); exaPlan(); }); }; });
   });
@@ -2279,7 +2279,7 @@ function plPill() {
 (function () { var m = document.getElementById('main') || document.body; try { new MutationObserver(function () { clearTimeout(window.__plpT); window.__plpT = setTimeout(plPill, 120); }).observe(m, { childList: true }); } catch (e) {} })();
 function planDay(d) {
   var go = function () {
-    var r = PLAN[d - 1], c = plCalc(PLS), ok = c.done[d], au = c.auto[d] && !PLS.done[d], bk = r.bk ? PL_BK[r.bk] : null;
+    var r = PLAN[d - 1], c = plCalc(Object.assign({ local: 1 }, PLS)), ok = c.done[d], au = c.auto[d] && !PLS.done[d], bk = r.bk ? PL_BK[r.bk] : null;
     plRet(d);
     var step = function (n, icon, title, sub, body) { return '<div class="plstep"><div class="pln">' + n + '</div><div class="grow"><b>' + icon + ' ' + title + '</b>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + (body || '') + '</div></div>'; };
     var n = 1, h = '';
@@ -2321,9 +2321,17 @@ function plUnitBox(r, bk) {
     }, function () { box.textContent = 'โหลดหน่วยไม่สำเร็จ'; });
   } else {
     fetch(bk[2] + 'content/' + r.u + '.json').then(function (x) { return x.json(); }).then(function (u) {
-      box.className = ''; box.innerHTML = '<ol class="small" style="margin:0 0 8px;padding-left:20px">' + (u.lessons || []).map(function (l) { return '<li>' + esc(l.title) + '</li>'; }).join('') + '</ol><a class="btn" href="' + bk[2] + '#u=' + r.u + '">📖 ไปเรียนที่เล่ม ' + r.bk + ' ' + bk[0] + ' ›</a><div class="small muted" style="margin-top:6px">เล่ม ' + r.bk + ' ใช้บัญชีของเล่มนั้น เรียนจบแล้วกลับมาติ๊กที่นี่</div>';
+      box.className = ''; box.innerHTML = '<ol class="small" style="margin:0 0 8px;padding-left:20px">' + (u.lessons || []).map(function (l) { return '<li>' + esc(l.title) + '</li>'; }).join('') + '</ol><a class="btn" href="' + bk[2] + '#u=' + r.u + '">📖 ไปเรียนที่เล่ม ' + r.bk + ' ' + bk[0] + ' ›</a><div class="small muted" style="margin-top:6px">ผ่านแบบทดสอบหลังเรียนที่เล่ม ' + r.bk + ' แล้ว ระบบติ๊กวันนี้ให้เอง (ใช้เลขประจำตัวเดียวกัน)</div>';
     }, function () { box.innerHTML = '<a class="btn" href="' + bk[2] + '#u=' + r.u + '">📖 ไปเรียนที่เล่ม ' + r.bk + ' ›</a>'; });
   }
+}
+
+function plBooksBox(o) {
+  var box = $('#ppBooks'); if (!box) return;
+  if (!o) return call('adminPlanBooks', { token: ADM.token }, true).then(plBooksBox, function (e) { box.innerHTML = '<span class="small">เชื่อมเล่ม 2–3: ต้องอัปเดต Code.gs ก่อน</span>'; });
+  var f = function (bk, nm) { var x = o[bk] || {}; return '<label class="small"><b>Sheet ของเล่ม ' + bk + ' ' + nm + '</b> ' + (x.id ? '<span style="color:var(--ok)">✔ ' + esc(x.name) + '</span>' : '<span class="muted">ยังไม่เชื่อม</span>') + '</label><input id="ppB' + bk + '" placeholder="วางลิงก์ Google Sheet ของเล่ม ' + bk + '" value="' + (x.id ? 'https://docs.google.com/spreadsheets/d/' + esc(x.id) : '') + '" style="margin:4px 0 8px">'; };
+  box.innerHTML = '<b>🔗 รวมผล 3 เล่มไว้ที่เดียว</b><div class="small muted" style="margin:4px 0 8px">นักเรียนผ่านแบบทดสอบหลังเรียนของหน่วยในเล่มไหน วันในแผนที่เป็นหน่วยนั้นจะติ๊กให้เอง (จับคู่ด้วยเลขประจำตัว)</div>' + f('2', 'มนุษย์') + f('3', 'เทคนิค') + '<button class="btn btn-sm" id="ppBs">บันทึกการเชื่อม</button>';
+  $('#ppBs').onclick = function () { call('adminPlanBooks', { token: ADM.token, save: 1, b2: $('#ppB2').value.trim(), b3: $('#ppB3').value.trim() }).then(function (x) { toast('เชื่อมแล้ว'); exaPlan(); }); };
 }
 
 /* ---------------- tasks / certs / leaderboard ---------------- */

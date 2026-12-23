@@ -1343,7 +1343,30 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     var m = {}; sessAll().forEach(function (x) { if (sid(x.r[2]) !== String(id) || String(x.r[8]) === 'กำลังสอบ') return; var k = String(x.r[1]), sets = k.indexOf('S:') === 0 ? [k.slice(2)] : String(rd[k] || '').split(','); sets.forEach(function (st) { st = st.trim(); if (!st) return; (m[st] = m[st] || []).push(ymd(x.r[7] || x.r[5])); }); });
     return m;
   };
-  var planOut = function (id, f) { return { start: f ? ymd(f.r[3]) : '', done: f ? (safe(f.r[4]) || {}) : {}, subs: subsOf(id), today: ymd(new Date()) }; };
+  /* รวมผลผ่านหน่วยจาก 3 เล่ม (แท็บ ผลรายหน่วย) → { รหัสนักเรียน: { '1': {หน่วย:1}, '2': {...}, '3': {...} } } */
+  var bookIds = function () { var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('plan_books') || '{}'); } catch (e) {} return c; };
+  var resOf = function (sp) { var sh = sp && sp.getSheetByName('ผลรายหน่วย'); if (!sh || sh.getLastRow() < 2) return []; return sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues(); };
+  var unitsAll = function () {
+    var ca = CacheService.getScriptCache(), hit = ca.get('plan_units'); if (hit) return JSON.parse(hit);
+    var out = {}, b = bookIds(), add = function (bk, rowsR) { rowsR.forEach(function (r) { if (r[9] !== 'ผ่าน') return; var id = sid(r[0]); out[id] = out[id] || {}; (out[id][bk] = out[id][bk] || {})[sid(r[3])] = 1; }); };
+    add('1', resOf(ss()));
+    ['2', '3'].forEach(function (bk) { if (b[bk]) try { add(bk, resOf(SpreadsheetApp.openById(b[bk]))); } catch (e) {} });
+    try { ca.put('plan_units', JSON.stringify(out), 90); } catch (e) {}
+    return out;
+  };
+  var planOut = function (id, f) { return { start: f ? ymd(f.r[3]) : '', done: f ? (safe(f.r[4]) || {}) : {}, subs: subsOf(id), units: unitsAll()[id] || {}, today: ymd(new Date()) }; };
+  API.adminPlanBooks = function (p) {
+    admin(p.token);
+    var b = bookIds(), pick = function (v) { var m = String(v || '').match(/[-\w]{25,}/); return m ? m[0] : ''; };
+    if (p.save) {
+      ['2', '3'].forEach(function (bk) { var v = p['b' + bk]; if (v === undefined) return; var id = pick(v); if (!id) { delete b[bk]; return; }
+        var sp; try { sp = SpreadsheetApp.openById(id); } catch (e) { throw new Error('เปิด Sheet เล่ม ' + bk + ' ไม่ได้ ตรวจลิงก์และสิทธิ์ของบัญชีนี้'); }
+        if (!sp.getSheetByName('ผลรายหน่วย')) throw new Error('Sheet เล่ม ' + bk + ' ไม่มีแท็บ ผลรายหน่วย'); b[bk] = id; });
+      PropertiesService.getScriptProperties().setProperty('plan_books', JSON.stringify(b)); CacheService.getScriptCache().remove('plan_units');
+    }
+    var o = {}; ['2', '3'].forEach(function (bk) { o[bk] = { id: b[bk] || '', name: '' }; if (b[bk]) try { o[bk].name = SpreadsheetApp.openById(b[bk]).getName(); } catch (e) { o[bk].name = '⚠️ เปิดไม่ได้'; } });
+    return o;
+  };
   API.planGet = function (p) { var stu = auth(p.token); return planOut(stu.id, planRow(stu.id)); };
   API.planStart = function (p) {
     var stu = auth(p.token), me = stuInfo(stuRow(stu.id), stu), d = String(p.start || '').trim();
@@ -1359,8 +1382,8 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
       f.r[4] = JSON.stringify(done); f.r[5] = new Date(); tab(PL, PH).getRange(f.row, 1, 1, PH.length).setValues([f.r]); return { done: done }; });
   };
   API.adminPlanList = function (p) {
-    admin(p.token);
-    return rows(PL, PH).filter(function (r) { return r[0] !== ''; }).map(function (r) { var id = sid(r[0]); return { id: id, name: String(r[1]), room: String(r[2]), start: ymd(r[3]), done: safe(r[4]) || {}, subs: subsOf(id), updated: fmt(r[5]) }; });
+    admin(p.token); var U = unitsAll();
+    return rows(PL, PH).filter(function (r) { return r[0] !== ''; }).map(function (r) { var id = sid(r[0]); return { id: id, name: String(r[1]), room: String(r[2]), start: ymd(r[3]), done: safe(r[4]) || {}, subs: subsOf(id), units: U[id] || {}, updated: fmt(r[5]) }; });
   };
   API.adminPlanReset = function (p) {
     admin(p.token);
