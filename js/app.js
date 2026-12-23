@@ -598,6 +598,98 @@ var _logout0 = logout; logout = function () { store(SSO_K, null); try { google.a
 var _se0 = sessionExpired; sessionExpired = function () { _se0(); if (load(SSO_K)) ssoAuto(); };
 /* ---------------- /บัญชีเดียว ---------------- */
 
+/* ---------------- ✏️ กระดาษทด (ทุกข้อ • ปากกา/นิ้ว/เมาส์) ---------------- */
+var SCR = { data: {}, key: '', st: null };
+function scrHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return 'q' + (h >>> 0).toString(36); }
+function scrText(q) { var c = q.cloneNode(true); $$('.say,.scrbtn,.pill', c).forEach(function (x) { x.remove(); }); return c.textContent.replace(/🔈/g, '').replace(/\s+/g, ' ').trim(); }
+function scrScan(root) {
+  $$('.w > .q, .exqt', root || document).forEach(function (q) {
+    if (q.closest('.no-scr,#scr')) return;
+    var at = q.nextElementSibling && q.nextElementSibling.tagName === 'IMG' ? q.nextElementSibling : q;
+    if (at.nextElementSibling && at.nextElementSibling.classList.contains('scrbtn')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'scrbtn no-say'; b.dataset.k = scrHash(scrText(q).replace(/^\d+\.\s*/, ''));
+    b.innerHTML = '✏️ กระดาษทด' + (SCR.data[b.dataset.k] && SCR.data[b.dataset.k].s.length ? ' <i>•</i>' : '');
+    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); scrOpen(b.dataset.k, scrText(q)); };
+    at.insertAdjacentElement('afterend', b);
+  });
+}
+(function () { try { new MutationObserver(function () { clearTimeout(SCR.t); SCR.t = setTimeout(function () { scrScan(document.getElementById('main') || document.body); }, 150); }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); } catch (e) {} })();
+function scrOpen(key, qtext) {
+  SCR.key = key; var D = SCR.data[key] = SCR.data[key] || { s: [], redo: [], bg: 'grid' };
+  var T = SCR.st = SCR.st || { tool: 'pen', color: '#1f2937', size: 3, palm: true, penSeen: false };
+  var cols = ['#1f2937', '#1e5aa8', '#c0262d', '#2f7d4f', '#b45309', '#7c3aed'];
+  var el = document.createElement('div'); el.id = 'scr'; el.className = 'no-say';
+  el.innerHTML = '<div class="scrtop"><b class="grow">✏️ กระดาษทด</b><button data-a="undo" title="ย้อน">↶</button><button data-a="redo" title="ทำซ้ำ">↷</button><button data-a="clear" title="ล้างทั้งหน้า">🗑️</button><button data-a="bg" title="พื้นหลัง">▦</button><button data-a="close" class="scrclose">✕ ปิด</button></div>' +
+    '<div class="scrq">' + esc(String(qtext || '').slice(0, 160)) + '</div><canvas></canvas>' +
+    '<div class="scrbar"><button data-t="pen" title="ปากกา">🖊️</button><button data-t="hl" title="ปากกาเน้นข้อความ">🖍️</button><button data-t="er" title="ยางลบ">🧽</button><span class="scrsep"></span>' +
+    cols.map(function (c) { return '<button class="scrc" data-c="' + c + '" style="--c:' + c + '"></button>'; }).join('') + '<span class="scrsep"></span>' +
+    [2, 3, 6, 12].map(function (s) { return '<button class="scrs" data-s="' + s + '"><i style="width:' + (s + 2) + 'px;height:' + (s + 2) + 'px"></i></button>'; }).join('') +
+    '<span class="scrsep"></span><button data-a="palm" title="กันฝ่ามือ: ใช้ปากกาแล้ว ไม่รับการแตะของนิ้ว">✋</button></div>';
+  document.body.appendChild(el); document.body.classList.add('scr-open');
+  var cv = $('canvas', el), ctx = cv.getContext('2d'), dpr = 1, W = 0, H = 0, cur = null, active = {};
+  var paint = function (s, from) {
+    var p = s.p; if (!p.length) return;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = s.t === 'er' ? 'destination-out' : 'source-over';
+    ctx.globalAlpha = s.t === 'hl' ? 0.32 : 1; ctx.strokeStyle = s.c;
+    if (s.t === 'hl') { ctx.lineWidth = s.w * 4; ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (var j = 1; j < p.length; j++) ctx.lineTo(p[j][0], p[j][1]); if (p.length === 1) ctx.lineTo(p[0][0] + .1, p[0][1]); ctx.stroke(); ctx.restore(); return; }
+    var wOf = function (q) { return s.t === 'er' ? s.w * 5 : s.w * (s.pr ? 0.35 + q[2] * 1.3 : 1); };
+    if (p.length === 1) { ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(p[0][0], p[0][1], wOf(p[0]) / 2, 0, 7); ctx.fill(); ctx.restore(); return; }
+    for (var i = Math.max(1, from || 1); i < p.length; i++) {
+      var a = p[i - 1], b = p[i], m0 = i > 1 ? [(p[i - 2][0] + a[0]) / 2, (p[i - 2][1] + a[1]) / 2] : a, m1 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      ctx.lineWidth = (wOf(a) + wOf(b)) / 2; ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.quadraticCurveTo(a[0], a[1], m1[0], m1[1]); ctx.stroke();
+      if (i === p.length - 1) { ctx.beginPath(); ctx.moveTo(m1[0], m1[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    }
+    ctx.restore();
+  };
+  var redraw = function () { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); D.s.forEach(function (s) { paint(s); }); };
+  var size = function () { var r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); redraw(); };
+  var ui = function () {
+    $$('[data-t]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.t === T.tool); });
+    $$('[data-c]', el).forEach(function (b) { b.classList.toggle('on', b.dataset.c === T.color); });
+    $$('[data-s]', el).forEach(function (b) { b.classList.toggle('on', +b.dataset.s === T.size); });
+    $('[data-a="palm"]', el).classList.toggle('on', T.palm);
+    cv.className = 'bg-' + D.bg; $('[data-a="undo"]', el).disabled = !D.s.length; $('[data-a="redo"]', el).disabled = !D.redo.length;
+  };
+  var pt = function (e) { var r = cv.getBoundingClientRect(), pr = e.pressure; return [e.clientX - r.left, e.clientY - r.top, pr > 0 ? pr : 0.5]; };
+  cv.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'pen') T.penSeen = true;
+    if (e.pointerType === 'touch' && T.palm && T.penSeen) return;          // กันฝ่ามือเมื่อใช้ปากกา
+    if (cur) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    var eraser = (e.buttons & 32) || e.button === 5 || (e.pointerType === 'pen' && (e.buttons & 2));   // ปลายยางลบ / ปุ่มข้างปากกา
+    var t = eraser ? 'er' : T.tool;
+    cur = { t: t, c: T.color, w: T.size, pr: e.pointerType === 'pen' && t === 'pen', p: [pt(e)], id: e.pointerId };
+    D.redo = []; D.s.push(cur); paint(cur);
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!cur || e.pointerId !== cur.id) return; e.preventDefault();
+    var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], n0 = cur.p.length; if (!evs.length) evs = [e];
+    evs.forEach(function (x) { var q = pt(x), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) > 0.6) cur.p.push(q); });
+    if (cur.t === 'hl') redraw(); else paint(cur, Math.max(1, n0 - 1));
+  });
+  var end = function (e) { if (!cur || e.pointerId !== cur.id) return; cur = null; ui(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
+  ['touchstart', 'touchmove', 'gesturestart', 'contextmenu'].forEach(function (k) { cv.addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); });
+  el.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.t) T.tool = b.dataset.t;
+    if (b.dataset.c) { T.color = b.dataset.c; if (T.tool === 'er') T.tool = 'pen'; }
+    if (b.dataset.s) T.size = +b.dataset.s;
+    var a = b.dataset.a;
+    if (a === 'undo' && D.s.length) { D.redo.push(D.s.pop()); redraw(); }
+    if (a === 'redo' && D.redo.length) { D.s.push(D.redo.pop()); redraw(); }
+    if (a === 'clear' && D.s.length) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ล้าง?'; setTimeout(function () { b.dataset.sure = ''; b.textContent = '🗑️'; }, 2500); return; } D.redo = D.s.slice(); D.s = []; redraw(); b.dataset.sure = ''; b.textContent = '🗑️'; }
+    if (a === 'bg') { D.bg = { grid: 'line', line: 'plain', plain: 'clear', clear: 'grid' }[D.bg]; toast({ grid: '▦ กระดาษตาราง', line: '☰ กระดาษมีเส้น', plain: '⬜ กระดาษเปล่า', clear: '👁️ โปร่งใส มองเห็นโจทย์' }[D.bg], 1500); }
+    if (a === 'palm') { T.palm = !T.palm; toast(T.palm ? '✋ กันฝ่ามือ: เปิด (เมื่อใช้ปากกา นิ้วจะไม่วาด)' : '✋ กันฝ่ามือ: ปิด', 2000); }
+    if (a === 'close') { window.removeEventListener('resize', size); el.remove(); document.body.classList.remove('scr-open'); scrMark(); return; }
+    ui();
+  });
+  window.addEventListener('resize', size);
+  ui(); setTimeout(size, 0);
+}
+function scrMark() { $$('.scrbtn').forEach(function (b) { var d = SCR.data[b.dataset.k], has = d && d.s.length; b.innerHTML = '✏️ กระดาษทด' + (has ? ' <i>•</i>' : ''); }); }
+/* ---------------- /กระดาษทด ---------------- */
+
 /* ---------------- content ---------------- */
 function getUnit(code) {
   if (UNITS[code]) return Promise.resolve(UNITS[code]);
@@ -1959,7 +2051,9 @@ function liveHostDraw(s, stage, fresh) {
 
 /* ---------------- 🧑‍💻 ห้องสอบออนไลน์ (แบบ NR E-Testing) ---------------- */
 var EX = null;
-function exImgUrl(u) { u = String(u || '').trim(); var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([\w-]{20,})/.exec(u); return m ? 'https://lh3.googleusercontent.com/d/' + m[1] : u; }
+function exImgId(u) { u = String(u || '').trim(); var m = /(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=(?:view|download)&)?id=|thumbnail\?id=)|docs\.google\.com\/uc\?(?:export=\w+&)?id=|lh3\.googleusercontent\.com\/d\/)([\w-]{20,})/.exec(u); if (m) return m[1]; return /^[\w-]{25,}$/.test(u) ? u : ''; }
+function exImgUrl(u) { var id = exImgId(u); return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w1600' : String(u || '').trim(); }
+document.addEventListener('error', function (e) { var im = e.target; if (!im || im.tagName !== 'IMG' || !im.classList.contains('eximg') || im.dataset.fb) return; var id = exImgId(im.getAttribute('src')); if (!id) return; im.dataset.fb = 1; im.src = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600'; }, true);
 function exTime(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2); }
 function exDT(t) { if (!t) return '-'; var d = new Date(t); return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' น.'; }
 function examList() {
