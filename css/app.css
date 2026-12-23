@@ -379,3 +379,17 @@ body.exam-on footer{background:transparent;color:var(--ex-m)}
 .exthb{background:rgba(255,255,255,.2);color:inherit;border:0;border-radius:12px;padding:6px 10px;font-size:20px}
 #exThP{position:fixed;top:86px;right:12px;z-index:9100;background:var(--ex-s,#fff);color:var(--ex-t,#222);border:1px solid var(--ex-b,#ddd);border-radius:16px;padding:12px;box-shadow:0 10px 30px #0004}
 .exsw{display:flex;gap:10px;margin-top:8px}.exsw button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;padding:0}.exsw i{width:36px;height:36px;border-radius:50%;border:2px solid var(--ex-b,#ccc)}.exsw button.on i{box-shadow:0 0 0 3px var(--ex-a,#00236f)}.exsw small{font-size:11px;white-space:nowrap}
+/* 100 วัน กับฝัน */
+.f7{background:linear-gradient(150deg,#b3260f,#e08a12)}
+.plhead{background:linear-gradient(135deg,#4a2f17,#8b5a2b 60%,#c08a4a);color:#fff}
+.plring{width:92px;height:92px;border-radius:50%;background:conic-gradient(#f4c26b calc(var(--p)*1%),rgba(255,255,255,.2) 0);display:grid;place-items:center;position:relative;flex:none}
+.plring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:#7a4d24}
+.plring b,.plring small{position:relative;grid-area:1/1;text-align:center}.plring b{font:600 26px Mitr,sans-serif;margin-top:-14px}.plring small{font-size:12px;margin-top:26px}
+.plbar{position:relative;height:12px;border-radius:8px;background:rgba(255,255,255,.22);margin-top:12px}.plbar i{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:#f4c26b}.plbar em{position:absolute;top:-5px;width:3px;height:22px;background:#fff;border-radius:2px}
+.pltask{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.pltask:last-child{border-bottom:0}
+.pltask.big{border:2px solid #e0b878;border-radius:14px;padding:12px;background:#fffaf2}
+.pltask.late .plt{color:#9a3412}.pltask.ok .plt{text-decoration:line-through;opacity:.6}
+.plck{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid #8b5a2b;background:#fff;color:#fff;font-size:20px;font-weight:700;padding:0}.pltask.ok .plck{background:#2f7d4f;border-color:#2f7d4f}.plck:disabled{opacity:1}
+.plt{font-weight:600;margin:2px 0}.pltag{color:#fff;border-radius:20px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.pllate{border-left:6px solid #c2410c}
+.plgrp{border-top:1px solid var(--line);padding:8px 0}.plgrp summary{cursor:pointer;padding:4px 0}

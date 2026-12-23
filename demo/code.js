@@ -1334,4 +1334,36 @@ function safe(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
     var a = autoCfg(), m = setCounts();
     return { cfg: a, sets: Object.keys(m).sort().map(function (k) { var v = roundView(autoRow(k, m[k], a)); v.size = m[k]; v.taken = (cnt[v.id] || {}).n || 0; v.live = (cnt[v.id] || {}).live || 0; v.state = a.on ? 'open' : 'closed'; return v; }) };
   };
+  /* ---------------- 📅 100 วัน กับฝัน (checklist นักเรียน) ---------------- */
+  var PL = '100วัน', PH = ['เลขประจำตัว', 'ชื่อ', 'ห้อง/โรงเรียน', 'วันเริ่ม (วันที่ 1)', 'ติ๊กแล้ว (JSON)', 'อัปเดตล่าสุด'];
+  var ymd = function (d) { return d ? Utilities.formatDate(d instanceof Date ? d : new Date(d), 'Asia/Bangkok', 'yyyy-MM-dd') : ''; };
+  var planRow = function (id) { var L = rows(PL, PH); for (var i = 0; i < L.length; i++) if (sid(L[i][0]) === String(id)) return { row: i + 2, r: L[i] }; return null; };
+  var subsOf = function (id) { /* ชุดที่นักเรียนส่งแล้ว → วันที่ส่ง */
+    var rd = {}; rows(RD, RH).forEach(function (r) { rd[String(r[0])] = String(r[2] || ''); });
+    var m = {}; sessAll().forEach(function (x) { if (sid(x.r[2]) !== String(id) || String(x.r[8]) === 'กำลังสอบ') return; var k = String(x.r[1]), sets = k.indexOf('S:') === 0 ? [k.slice(2)] : String(rd[k] || '').split(','); sets.forEach(function (st) { st = st.trim(); if (!st) return; (m[st] = m[st] || []).push(ymd(x.r[7] || x.r[5])); }); });
+    return m;
+  };
+  var planOut = function (id, f) { return { start: f ? ymd(f.r[3]) : '', done: f ? (safe(f.r[4]) || {}) : {}, subs: subsOf(id), today: ymd(new Date()) }; };
+  API.planGet = function (p) { var stu = auth(p.token); return planOut(stu.id, planRow(stu.id)); };
+  API.planStart = function (p) {
+    var stu = auth(p.token), me = stuInfo(stuRow(stu.id), stu), d = String(p.start || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('เลือกวันเริ่ม');
+    return locked(function () { var f = planRow(me.id), s = tab(PL, PH), row = ["'" + me.id, me.name, me.type === 'ภายนอก' ? me.school : me.room, d, f ? f.r[4] : '{}', new Date()];
+      if (f) s.getRange(f.row, 1, 1, PH.length).setValues([row]); else s.appendRow(row); return planOut(me.id, planRow(me.id)); });
+  };
+  API.planMark = function (p) {
+    var stu = auth(p.token), day = Math.floor(num(p.day));
+    if (day < 1 || day > 100) throw new Error('วันไม่ถูกต้อง');
+    return locked(function () { var f = planRow(stu.id); if (!f) throw new Error('ยังไม่ได้สมัคร 100 วัน'); var done = safe(f.r[4]) || {};
+      if (p.done) done[day] = ymd(new Date()); else delete done[day];
+      f.r[4] = JSON.stringify(done); f.r[5] = new Date(); tab(PL, PH).getRange(f.row, 1, 1, PH.length).setValues([f.r]); return { done: done }; });
+  };
+  API.adminPlanList = function (p) {
+    admin(p.token);
+    return rows(PL, PH).filter(function (r) { return r[0] !== ''; }).map(function (r) { var id = sid(r[0]); return { id: id, name: String(r[1]), room: String(r[2]), start: ymd(r[3]), done: safe(r[4]) || {}, subs: subsOf(id), updated: fmt(r[5]) }; });
+  };
+  API.adminPlanReset = function (p) {
+    admin(p.token);
+    return locked(function () { var f = planRow(p.id); if (!f) throw new Error('ไม่พบ'); tab(PL, PH).deleteRow(f.row); return 'ลบการสมัคร 100 วันของ ' + p.id + ' แล้ว'; });
+  };
 })();
