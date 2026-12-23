@@ -2202,14 +2202,15 @@ function plCalc(st) {
     var ok = r.sets.every(function (s) { return (pool[s] || []).length > (used[s] || 0); });
     if (ok) { r.sets.forEach(function (s) { used[s] = (used[s] || 0) + 1; }); out.auto[r.d] = 1; }
   });
+  PLAN.forEach(function (r) { if (r.bk === '1' && r.u && typeof passed === 'function' && passed(r.u, 'post')) out.auto[r.d] = 1; });
   PLAN.forEach(function (r) { if (st.done[r.d] || out.auto[r.d]) { out.done[r.d] = 1; out.doneN++; } else if (r.d < out.day) out.overdue.push(r); });
   return out;
 }
 function plTask(r, c, big) {
   var ok = c.done[r.d], au = c.auto[r.d] && !PLS.done[r.d], bk = r.bk ? PL_BK[r.bk] : null, late = !ok && r.d < c.day;
-  return '<div class="pltask' + (ok ? ' ok' : '') + (late ? ' late' : '') + (big ? ' big' : '') + '"><button class="plck" data-pd="' + r.d + '" ' + (au ? 'disabled title="ส่งในห้องสอบแล้ว"' : '') + ' aria-label="ทำวันที่ ' + r.d + ' แล้ว">' + (ok ? '✓' : '') + '</button>' +
-    '<div class="grow"><div class="small"><b>วันที่ ' + r.d + '</b> • ' + plDate(PLS.start, r.d) + ' <span class="pltag" style="background:' + (bk ? bk[1] : PL_COL[r.ph]) + '">' + (bk ? 'เล่ม ' + r.bk + ' ' + bk[0] : esc(r.ph)) + '</span>' + (au ? ' <span class="small" style="color:var(--ok)">✔ ส่งในห้องสอบแล้ว</span>' : '') + '</div>' +
-    '<div class="plt">' + esc(r.t) + '</div><div class="small muted">' + esc(r.p) + '</div>' +
+  return '<div class="pltask' + (ok ? ' ok' : '') + (late ? ' late' : '') + (big ? ' big' : '') + '"><button class="plck" data-pd="' + r.d + '" ' + (au ? 'disabled title="ระบบติ๊กให้แล้ว"' : '') + ' aria-label="ทำวันที่ ' + r.d + ' แล้ว">' + (ok ? '✓' : '') + '</button>' +
+    '<div class="grow"><div class="small"><b>วันที่ ' + r.d + '</b> • ' + plDate(PLS.start, r.d) + ' <span class="pltag" style="background:' + (bk ? bk[1] : PL_COL[r.ph]) + '">' + (bk ? 'เล่ม ' + r.bk + ' ' + bk[0] : esc(r.ph)) + '</span>' + (au ? ' <span class="small" style="color:var(--ok)">✔ ระบบติ๊กให้แล้ว</span>' : '') + '</div>' +
+    '<div class="plt" data-pg="' + r.d + '" role="button" tabindex="0">' + esc(r.t) + ' <span class="plgo">เปิดเส้นทาง ›</span></div><div class="small muted">' + esc(r.p) + '</div>' +
     (big || late ? '<div class="row" style="gap:6px;margin-top:6px">' + (r.u ? '<button class="btn btn-sm" data-pu="' + r.d + '">📖 เปิดหน่วย ' + esc(r.u) + (bk && bk[2] ? ' (เล่ม ' + r.bk + ')' : '') + '</button>' : '') + (r.sets || []).map(function (s) { return '<button class="btn btn-sm" data-ps="' + esc(s) + '">📝 ' + esc(s.replace(/^TGeo-?/, '')) + '</button>'; }).join('') + (r.live ? '<button class="btn-ghost btn-sm" data-pl="1">🎮 ติวสด</button>' : '') + '</div>' : '') + '</div></div>';
 }
 function planView() {
@@ -2222,7 +2223,7 @@ function planView() {
     var ph = {}; PLAN.forEach(function (r) { (ph[r.ph] = ph[r.ph] || []).push(r); });
     var groups = [['ตั้งต้น', 1, 3], ['ปูพื้นครบ 51 หน่วย', 4, 63], ['เจาะลึก ซ่อมจุดอ่อน', 64, 85], ['จำลองสอบและพร้อมสอบ', 86, 100]];
     render('<div class="card plhead"><div class="row"><div class="grow"><div class="small" style="opacity:.9">100 วัน กับฝัน สอวน. ภูมิศาสตร์</div><div class="mitr" style="font-size:30px;line-height:1.2">' + (c.day > 100 || (c.day === 100 && c.doneN === 100) ? 'ครบ 100 วันแล้ว!' : 'วันที่ ' + c.day + ' <small style="font-size:18px">/ 100</small>') + '</div><div class="small">เริ่ม ' + plDate(st.start, 1) + ' • เหลือ ' + Math.max(0, left) + ' วัน</div></div><div class="plring" style="--p:' + c.doneN + '"><b>' + c.doneN + '</b><small>ทำแล้ว</small></div></div>' +
-      '<div class="plbar"><i style="width:' + c.doneN + '%"></i><em style="left:' + c.day + '%"></em></div><div class="row small" style="justify-content:space-between;margin-top:4px"><span>ทำแล้ว ' + c.doneN + ' งาน</span><span>' + (od ? '<b style="color:#ffd3c9">ค้าง ' + od + ' งาน</b>' : 'ตามแผนพอดี ✓') + '</span></div></div>' +
+      '<button class="btn plstart" id="plStart">▶ เริ่มเรียนวันนี้' + (od ? ' (หรือเก็บงานค้าง)' : '') + '</button><div class="plbar"><i style="width:' + c.doneN + '%"></i><em style="left:' + c.day + '%"></em></div><div class="row small" style="justify-content:space-between;margin-top:4px"><span>ทำแล้ว ' + c.doneN + ' งาน</span><span>' + (od ? '<b style="color:#ffd3c9">ค้าง ' + od + ' งาน</b>' : 'ตามแผนพอดี ✓') + '</span></div></div>' +
       '<div class="card"><h2 style="margin:0 0 8px">📌 วันนี้</h2>' + (c.day >= 1 ? plTask(today, c, true) : '<p class="muted">เริ่มวันที่ 1 ในวันที่ ' + plDate(st.start, 1) + '</p>') + '</div>' +
       (od ? '<div class="card pllate"><h2 style="margin:0 0 4px">⏰ ค้างอยู่ ' + od + ' งาน — ควรเก็บให้ทัน</h2><p class="small" style="margin:0 0 8px">' + tip + '</p>' + c.overdue.slice(0, 8).map(function (r) { return plTask(r, c, false); }).join('') + (od > 8 ? '<p class="small muted">และอีก ' + (od - 8) + ' งาน ดูในรายการทั้งหมดด้านล่าง</p>' : '') + '</div>' : '<div class="card small" style="color:var(--ok)">' + tip + '</div>') +
       (next.length ? '<div class="card"><h2 style="margin:0 0 8px">🔜 ล่วงหน้า ' + next.length + ' วัน</h2>' + next.map(function (r) { return plTask(r, c, false); }).join('') + '</div>' : '') +
@@ -2233,7 +2234,9 @@ function planView() {
   });
 }
 function plBind(c) {
-  $('#plHome').onclick = function () { window.__plSkip = 1; goHome(); };
+  $('#plHome').onclick = function () { window.__plSkip = 1; plRet(null); goHome(); };
+  $('#plStart').onclick = function () { var d = c.overdue.length ? c.overdue[0].d : Math.max(1, c.day); if (c.overdue.length && !confirm('เริ่มจากงานค้างเก่าสุด (วันที่ ' + d + ') ไหม?\nกด "ยกเลิก" เพื่อทำของวันนี้')) d = Math.max(1, c.day); planDay(d); };
+  $$('[data-pg]').forEach(function (b) { b.onclick = function () { planDay(Number(b.dataset.pg)); }; });
   $('#plEx').onclick = examList;
   $('#plRe').onclick = function () { planJoin(true); };
   $$('[data-pd]').forEach(function (b) { b.onclick = function () { var d = Number(b.dataset.pd), on = !PLS.done[d]; call('planMark', { day: d, done: on }, true).then(function (r) { PLS.done = r.done; if (on) toast('✓ วันที่ ' + d + ' เสร็จแล้ว'); planView(); }); }; });
@@ -2262,6 +2265,65 @@ function exaPlan() {
     $('#ppCp').onclick = function () { var t = ['เลขประจำตัว\tชื่อ\tห้อง\tวันเริ่ม\tวันที่\tทำแล้ว\tค้าง'].concat(L.map(function (s) { return [s.id, s.name, s.room, s.start, s.c.day, s.c.doneN, s.c.overdue.length].join('\t'); })).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }); };
     $$('[data-pr]').forEach(function (b) { b.onclick = function () { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ยืนยัน?'; return; } call('adminPlanReset', { token: ADM.token, id: b.dataset.pr }).then(function (m) { toast(m); exaPlan(); }); }; });
   });
+}
+
+/* ---------- เส้นทางเรียนรายวัน (นำทางไปเรียน) ---------- */
+function plRet(d) { try { if (d) sessionStorage.setItem('tgeo_plret', String(d)); else sessionStorage.removeItem('tgeo_plret'); } catch (e) {} }
+function plRetGet() { try { return Number(sessionStorage.getItem('tgeo_plret')) || 0; } catch (e) { return 0; } }
+function plPill() {
+  var d = plRetGet(), on = d && !$('.plhead') && !$('.pldayv') && !(typeof EX !== 'undefined' && EX) && ME, b = $('#plPill');
+  if (!on) { if (b) b.remove(); return; }
+  if (b) return; b = document.createElement('button'); b.id = 'plPill'; b.className = 'plpill'; b.innerHTML = '📅 กลับเส้นทางวันที่ ' + d;
+  b.onclick = function () { b.remove(); planDay(plRetGet()); }; document.body.appendChild(b);
+}
+(function () { var m = document.getElementById('main') || document.body; try { new MutationObserver(function () { clearTimeout(window.__plpT); window.__plpT = setTimeout(plPill, 120); }).observe(m, { childList: true }); } catch (e) {} })();
+function planDay(d) {
+  var go = function () {
+    var r = PLAN[d - 1], c = plCalc(PLS), ok = c.done[d], au = c.auto[d] && !PLS.done[d], bk = r.bk ? PL_BK[r.bk] : null;
+    plRet(d);
+    var step = function (n, icon, title, sub, body) { return '<div class="plstep"><div class="pln">' + n + '</div><div class="grow"><b>' + icon + ' ' + title + '</b>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + (body || '') + '</div></div>'; };
+    var n = 1, h = '';
+    if (r.ph === 'ปูพื้น' || r.ph === 'ซ่อมจุดอ่อน' || r.ph === 'ทบทวน') h += step(n++, '🔁', 'อุ่นเครื่อง 10 นาที', 'ทวนข้อที่ถึงรอบทบทวน (ระบบเว้นระยะให้เอง)', '<button class="btn-ghost btn-sm" id="pdDaily" style="margin-top:6px">เริ่มทวนรายวัน</button>');
+    if (r.u) h += step(n++, '📖', 'เรียนหน่วย ' + esc(r.u) + ' (' + (bk ? 'เล่ม ' + r.bk + ' ' + bk[0] : '') + ')', esc(r.t.replace(/^เล่ม \d หน่วย \S+ /, '')), '<div id="pdUnit" class="small muted" style="margin-top:6px">กำลังโหลดบทเรียน…</div>');
+    if (r.sets) h += step(n++, '📝', 'ทำในห้องสอบ', 'ส่งแล้วระบบติ๊กวันนี้ให้เอง เห็นคะแนนและเฉลยทันที', '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">' + r.sets.map(function (s) { return '<button class="btn btn-sm" data-ps="' + esc(s) + '">📝 ' + esc(s.replace(/^TGeo-?/, '')) + '</button>'; }).join('') + '</div>');
+    if (!r.u && !r.sets && /ห้องสอบ|ชุด/.test(r.p)) h += step(n++, '🧑‍💻', 'ทำในห้องสอบ', esc(r.p) + ' — ดูคะแนนเดิมในห้องสอบ แล้วเลือกบทที่ได้น้อยที่สุด', '<button class="btn btn-sm" id="pdEx" style="margin-top:6px">ไปห้องสอบ</button>');
+    if (r.live) h += step(n++, '🎮', 'ติวสดกับครู', 'เข้าเกมเมื่อครูเปิด ด้วย Game PIN หรือ QR', '<button class="btn-ghost btn-sm" id="pdLive" style="margin-top:6px">เข้าติวสด</button>');
+    if (/ดูผล|แก้ข้อผิด|อ่านหน่วยที่เกี่ยวข้อง/.test(r.t)) h += step(n++, '🔎', 'ดูผลและเฉลยครั้งล่าสุด', 'อ่านคำอธิบายข้อที่ผิด แล้วกลับไปอ่านหน่วยที่เกี่ยวข้อง', '<button class="btn-ghost btn-sm" id="pdRes" style="margin-top:6px">ดูผลในห้องสอบ</button>');
+    if (r.ph === 'ปูพื้น' || r.ph === 'ทบทวน' || r.ph === 'ซ่อมจุดอ่อน' || r.ph === 'พร้อมสอบ') h += step(n++, '🔤', 'ศัพท์ 5 นาที', 'เปิดคลังศัพท์ กดฟังเสียง แล้วจดคำใหม่ 5–10 คำ', '<button class="btn-ghost btn-sm" id="pdGl" style="margin-top:6px">เปิดคลังศัพท์</button>');
+    h += step(n++, ok ? '✅' : '☐', ok ? 'เสร็จแล้ว' : 'ติ๊กว่าทำเสร็จ', au ? 'ระบบติ๊กให้แล้วจากผลการเรียน/ห้องสอบ' : 'บันทึกข้อผิดของวันนี้ไว้ทบทวน', au ? '' : '<button class="btn btn-sm" id="pdDone" style="margin-top:6px">' + (ok ? 'ยกเลิกติ๊ก' : '✓ ทำวันนี้เสร็จแล้ว') + '</button>');
+    render('<div class="pldayv"><div class="row" style="gap:6px"><button class="btn-ghost btn-sm" id="pdBack">← 100 วัน</button><span class="grow"></span><button class="btn-ghost btn-sm" id="pdPrev" ' + (d > 1 ? '' : 'disabled') + '>◀</button><button class="btn-ghost btn-sm" id="pdNext" ' + (d < 100 ? '' : 'disabled') + '>▶</button></div>' +
+      '<div class="card plhead" style="margin-top:10px"><div class="small" style="opacity:.9">เส้นทางเรียน • ' + plDate(PLS.start, d) + (d < c.day && !ok ? ' • <b style="color:#ffd3c9">ค้างอยู่</b>' : d === c.day ? ' • วันนี้' : '') + '</div><div class="mitr" style="font-size:28px;line-height:1.25">วันที่ ' + d + ' ' + (ok ? '✅' : '') + '</div><div>' + esc(r.t) + '</div><div class="small" style="opacity:.9;margin-top:4px">' + esc(r.p) + '</div></div>' +
+      '<div class="card">' + h + '</div></div>');
+    $('#pdBack').onclick = function () { plRet(null); planView(); };
+    $('#pdPrev').onclick = function () { planDay(d - 1); }; $('#pdNext').onclick = function () { planDay(d + 1); };
+    if ($('#pdDaily')) $('#pdDaily').onclick = function () { var due = dailyInfo().due; if (!due.length) return toast('วันนี้ยังไม่มีข้อถึงรอบทวน ข้ามไปขั้นถัดไปได้เลย'); bankRun(due.slice(0, DAILY_GOAL), DAILY_GOAL); };
+    if ($('#pdEx')) $('#pdEx').onclick = examList; if ($('#pdRes')) $('#pdRes').onclick = examList;
+    if ($('#pdLive')) $('#pdLive').onclick = liveJoinView; if ($('#pdGl')) $('#pdGl').onclick = glossaryView;
+    if ($('#pdDone')) $('#pdDone').onclick = function () { call('planMark', { day: d, done: !PLS.done[d] }, true).then(function (x) { PLS.done = x.done; toast(PLS.done[d] ? '✓ วันที่ ' + d + ' เสร็จแล้ว เก่งมาก!' : 'ยกเลิกติ๊กแล้ว'); planDay(d); }); };
+    $$('[data-ps]').forEach(function (b) { b.onclick = function () { var nm = b.dataset.ps; call('examList', {}).then(function (L) { var x = L.filter(function (y) { return y.id === 'S:' + nm; })[0]; if (x) examRules(x); else toast('ยังไม่พบชุด ' + nm + ' ในห้องสอบ'); }); }; });
+    if (r.u) plUnitBox(r, bk);
+  };
+  if (PLAN && PLS) go(); else plLoad().then(go);
+}
+function plUnitBox(r, bk) {
+  var box = $('#pdUnit'); if (!box) return;
+  if (r.bk === '1') {
+    getUnit(r.u).then(function (u) {
+      var v = unitView(u), by = {}; v.forEach(function (s) { by[s.id] = s; });
+      var ic = function (st) { var s = by[st]; return s ? (s.state === 'done' ? '✅' : s.state === 'lock' ? '🔒' : '▶️') : ''; };
+      var bt = function (st, label) { var s = by[st]; if (!s) return ''; return '<button class="plsb ' + s.state + '" data-gs="' + st + '" ' + (s.state === 'lock' ? 'disabled' : '') + '>' + ic(st) + ' ' + label + '</button>'; };
+      var nx = v.filter(function (s) { return s.state !== 'done' && s.state !== 'lock'; })[0];
+      box.className = ''; box.innerHTML = (nx ? '<button class="btn" id="pdNx" style="margin-bottom:8px">▶ เรียนต่อจากจุดที่ค้าง</button>' : '<div class="small" style="color:var(--ok);margin-bottom:6px">เรียนครบทุกขั้นแล้ว ✓</div>') +
+        '<div class="plsteps">' + bt('pre', 'ก่อนเรียน') + u.lessons.map(function (l, i) { var k = i + 1; return '<div class="pll"><div class="small"><b>' + u.code + '.' + k + '</b> ' + esc(l.title) + '</div>' + bt('L' + k + 'C', 'เนื้อหา') + bt('L' + k + 'G', 'เกม') + bt('L' + k + 'E', 'แบบฝึก') + '</div>'; }).join('') + bt('post', 'หลังเรียน (ผ่านแล้วติ๊กให้เอง)') + '</div><button class="btn-ghost btn-sm" id="pdMap" style="margin-top:6px">🗺️ เปิดแผนที่หน่วยเต็ม</button>';
+      $$('[data-gs]').forEach(function (b) { b.onclick = function () { goStep(u, b.dataset.gs); }; });
+      if ($('#pdNx')) $('#pdNx').onclick = function () { goStep(u, nx.id); };
+      $('#pdMap').onclick = function () { openUnit(r.u); };
+    }, function () { box.textContent = 'โหลดหน่วยไม่สำเร็จ'; });
+  } else {
+    fetch(bk[2] + 'content/' + r.u + '.json').then(function (x) { return x.json(); }).then(function (u) {
+      box.className = ''; box.innerHTML = '<ol class="small" style="margin:0 0 8px;padding-left:20px">' + (u.lessons || []).map(function (l) { return '<li>' + esc(l.title) + '</li>'; }).join('') + '</ol><a class="btn" href="' + bk[2] + '#u=' + r.u + '">📖 ไปเรียนที่เล่ม ' + r.bk + ' ' + bk[0] + ' ›</a><div class="small muted" style="margin-top:6px">เล่ม ' + r.bk + ' ใช้บัญชีของเล่มนั้น เรียนจบแล้วกลับมาติ๊กที่นี่</div>';
+    }, function () { box.innerHTML = '<a class="btn" href="' + bk[2] + '#u=' + r.u + '">📖 ไปเรียนที่เล่ม ' + r.bk + ' ›</a>'; });
+  }
 }
 
 /* ---------------- tasks / certs / leaderboard ---------------- */
