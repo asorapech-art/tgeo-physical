@@ -3,5 +3,5 @@
 window.TGEO_CONFIG = {
   api: 'https://script.google.com/macros/s/AKfycbwMgz1KcvxGPKoKFYCNGkCUiQRWxpGlii5BJ711sEWTXphDXJUbwDfbMLomIZmnGKYOBg/exec',
   ssoHub: 'https://script.google.com/macros/s/AKfycbwMgz1KcvxGPKoKFYCNGkCUiQRWxpGlii5BJ711sEWTXphDXJUbwDfbMLomIZmnGKYOBg/exec',
-  version: '2026.12.23s2'
+  version: '2026.12.23s3'
 };

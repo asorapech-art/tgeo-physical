@@ -412,11 +412,22 @@ body.exam-on footer{background:transparent;color:var(--ex-m)}
 /* ✏️ กระดาษทด */
 .scrbtn{display:inline-flex;align-items:center;gap:4px;margin:6px 0 4px;padding:4px 12px;border-radius:20px;border:1.5px dashed #b9a78f;background:#fffdf8;color:#6b4a2b;font-size:13px;cursor:pointer}
 .scrbtn i{color:#c0262d;font-style:normal;font-weight:700}
-body.scr-open{overflow:hidden}
-#scr{position:fixed;inset:0;z-index:10050;display:flex;flex-direction:column;background:rgba(20,20,20,.35)}
-#scr .scrtop,#scr .scrbar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#fff;box-shadow:0 1px 6px #0002;flex-wrap:wrap}
+#scr{position:fixed;z-index:10050;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 18px #0003}
+#scr.dock-r{top:0;right:0;bottom:0;width:var(--scrw);border-left:1px solid #ddd}
+#scr.dock-l{top:0;left:0;bottom:0;width:var(--scrw);border-right:1px solid #ddd}
+#scr.dock-b{left:0;right:0;bottom:0;height:var(--scrh);border-top:1px solid #ddd;border-radius:14px 14px 0 0}
+#scr.dock-f{inset:0}
+body.scr-dock-r{padding-right:var(--scrw)!important}body.scr-dock-l{padding-left:var(--scrw)!important}body.scr-dock-b{padding-bottom:calc(var(--scrh) + 10px)!important}
+body.scr-dock-f{overflow:hidden}
+#scr .scrgrip{position:absolute;z-index:2;touch-action:none;background:transparent}
+#scr.dock-r .scrgrip{left:-6px;top:0;bottom:0;width:14px;cursor:ew-resize}#scr.dock-l .scrgrip{right:-6px;top:0;bottom:0;width:14px;cursor:ew-resize}
+#scr.dock-b .scrgrip{top:-4px;left:0;right:0;height:18px;cursor:ns-resize}#scr.dock-b .scrgrip:after{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#c9bfb2}
+#scr.dock-f .scrgrip{display:none}
+#scr:not(.dock-f) .scrq{display:none}
+.scrbtn.on{background:#8b5a2b;color:#fff;border-style:solid}
+#scr .scrtop,#scr .scrbar{display:flex;align-items:center;gap:5px;padding:6px 8px;background:#fff;box-shadow:0 1px 6px #0002;flex-wrap:wrap}
 #scr .scrbar{justify-content:center;padding-bottom:max(8px,env(safe-area-inset-bottom))}
-#scr button{min-width:40px;height:40px;border-radius:10px;border:1.5px solid #e5ded3;background:#fff;font-size:18px;color:#333;padding:0 8px;cursor:pointer}
+#scr button{min-width:36px;height:36px;border-radius:10px;border:1.5px solid #e5ded3;background:#fff;font-size:18px;color:#333;padding:0 8px;cursor:pointer}
 #scr button.on{border-color:#8b5a2b;background:#f6eee3;box-shadow:inset 0 0 0 1px #8b5a2b}
 #scr button:disabled{opacity:.35}
 #scr .scrclose{font-size:15px;background:#8b5a2b;color:#fff;border-color:#8b5a2b}
@@ -430,4 +441,6 @@ body.scr-open{overflow:hidden}
 #scr canvas.bg-grid{background:#fff linear-gradient(#e8eef6 1px,transparent 1px) 0 0/24px 24px,#fff linear-gradient(90deg,#e8eef6 1px,transparent 1px) 0 0/24px 24px;background-color:#fff}
 #scr canvas.bg-line{background:#fff repeating-linear-gradient(#fff 0 31px,#d6e2f0 31px 32px)}
 #scr canvas.bg-clear{background:transparent}
-#scr:has(canvas.bg-clear){background:rgba(0,0,0,.04)}
+#scr.dock-f:has(canvas.bg-clear){background:rgba(0,0,0,.04)}
+#scr:not(.dock-f) canvas.bg-clear{background:#fff}
+html:has(body.scr-dock-b){scroll-padding-bottom:calc(var(--scrh) + 12px)}

@@ -613,19 +613,28 @@ function scrScan(root) {
     at.insertAdjacentElement('afterend', b);
   });
 }
-(function () { try { new MutationObserver(function () { clearTimeout(SCR.t); SCR.t = setTimeout(function () { scrScan(document.getElementById('main') || document.body); }, 150); }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); } catch (e) {} })();
+(function () { try { new MutationObserver(function () { clearTimeout(SCR.t); SCR.t = setTimeout(function () { scrScan(document.getElementById('main') || document.body); var ex = $$('.exqt'); if (SCR.el && ex.length === 1) { var k = scrHash(scrText(ex[0])); if (k !== SCR.key) SCR.go(k, scrText(ex[0])); } if (SCR.el && !$$('.scrbtn').length) SCR.close(); }, 150); }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); } catch (e) {} })();
 function scrOpen(key, qtext) {
+  if (SCR.el) return SCR.go(key, qtext);
   SCR.key = key; var D = SCR.data[key] = SCR.data[key] || { s: [], redo: [], bg: 'grid' };
-  var T = SCR.st = SCR.st || { tool: 'pen', color: '#1f2937', size: 3, palm: true, penSeen: false };
+  var T = SCR.st = SCR.st || { tool: 'pen', color: '#1f2937', size: 3, palm: true, penSeen: false, dock: '', bw: 0, bh: 0 };
+  if (!T.dock) { try { T.dock = localStorage.getItem('tgeo_scrdock') || ''; } catch (e) {} } if (!T.dock) T.dock = window.innerWidth >= 820 ? 'r' : 'b';
   var cols = ['#1f2937', '#1e5aa8', '#c0262d', '#2f7d4f', '#b45309', '#7c3aed'];
   var el = document.createElement('div'); el.id = 'scr'; el.className = 'no-say';
-  el.innerHTML = '<div class="scrtop"><b class="grow">✏️ กระดาษทด</b><button data-a="undo" title="ย้อน">↶</button><button data-a="redo" title="ทำซ้ำ">↷</button><button data-a="clear" title="ล้างทั้งหน้า">🗑️</button><button data-a="bg" title="พื้นหลัง">▦</button><button data-a="close" class="scrclose">✕ ปิด</button></div>' +
+  el.innerHTML = '<div class="scrgrip" title="ลากเพื่อปรับขนาด"></div><div class="scrtop"><b class="grow">✏️ กระดาษทด</b><button data-a="undo" title="ย้อน">↶</button><button data-a="redo" title="ทำซ้ำ">↷</button><button data-a="clear" title="ล้างทั้งหน้า">🗑️</button><button data-a="bg" title="พื้นหลัง">▦</button><button data-a="dock" title="ย้ายตำแหน่ง ซ้าย/ขวา/ล่าง/เต็มจอ">⇄</button><button data-a="close" class="scrclose">✕</button></div>' +
     '<div class="scrq">' + esc(String(qtext || '').slice(0, 160)) + '</div><canvas></canvas>' +
     '<div class="scrbar"><button data-t="pen" title="ปากกา">🖊️</button><button data-t="hl" title="ปากกาเน้นข้อความ">🖍️</button><button data-t="er" title="ยางลบ">🧽</button><span class="scrsep"></span>' +
     cols.map(function (c) { return '<button class="scrc" data-c="' + c + '" style="--c:' + c + '"></button>'; }).join('') + '<span class="scrsep"></span>' +
     [2, 3, 6, 12].map(function (s) { return '<button class="scrs" data-s="' + s + '"><i style="width:' + (s + 2) + 'px;height:' + (s + 2) + 'px"></i></button>'; }).join('') +
     '<span class="scrsep"></span><button data-a="palm" title="กันฝ่ามือ: ใช้ปากกาแล้ว ไม่รับการแตะของนิ้ว">✋</button></div>';
-  document.body.appendChild(el); document.body.classList.add('scr-open');
+  document.body.appendChild(el); SCR.el = el;
+  var dockApply = function () {
+    var B = document.body; ['l', 'r', 'b', 'f'].forEach(function (d) { el.classList.toggle('dock-' + d, T.dock === d); B.classList.toggle('scr-dock-' + d, T.dock === d); });
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = Math.max(300, Math.min(vw * 0.6, T.bw || Math.round(vw * 0.42))), h = Math.max(200, Math.min(vh * 0.75, T.bh || Math.round(vh * 0.46)));
+    if (vw < 640 && (T.dock === 'l' || T.dock === 'r')) w = Math.round(vw * 0.5);
+    document.documentElement.style.setProperty('--scrw', w + 'px'); document.documentElement.style.setProperty('--scrh', h + 'px'); setTimeout(size, 30);
+  };
   var cv = $('canvas', el), ctx = cv.getContext('2d'), dpr = 1, W = 0, H = 0, cur = null, active = {};
   var paint = function (s, from) {
     var p = s.p; if (!p.length) return;
@@ -679,15 +688,23 @@ function scrOpen(key, qtext) {
     if (a === 'undo' && D.s.length) { D.redo.push(D.s.pop()); redraw(); }
     if (a === 'redo' && D.redo.length) { D.s.push(D.redo.pop()); redraw(); }
     if (a === 'clear' && D.s.length) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'ล้าง?'; setTimeout(function () { b.dataset.sure = ''; b.textContent = '🗑️'; }, 2500); return; } D.redo = D.s.slice(); D.s = []; redraw(); b.dataset.sure = ''; b.textContent = '🗑️'; }
-    if (a === 'bg') { D.bg = { grid: 'line', line: 'plain', plain: 'clear', clear: 'grid' }[D.bg]; toast({ grid: '▦ กระดาษตาราง', line: '☰ กระดาษมีเส้น', plain: '⬜ กระดาษเปล่า', clear: '👁️ โปร่งใส มองเห็นโจทย์' }[D.bg], 1500); }
+    if (a === 'bg') { D.bg = { grid: 'line', line: 'plain', plain: 'clear', clear: 'grid' }[D.bg]; if (D.bg === 'clear' && T.dock !== 'f') D.bg = 'grid'; toast({ grid: '▦ กระดาษตาราง', line: '☰ กระดาษมีเส้น', plain: '⬜ กระดาษเปล่า', clear: '👁️ โปร่งใส มองเห็นโจทย์' }[D.bg], 1500); }
     if (a === 'palm') { T.palm = !T.palm; toast(T.palm ? '✋ กันฝ่ามือ: เปิด (เมื่อใช้ปากกา นิ้วจะไม่วาด)' : '✋ กันฝ่ามือ: ปิด', 2000); }
-    if (a === 'close') { window.removeEventListener('resize', size); el.remove(); document.body.classList.remove('scr-open'); scrMark(); return; }
+    if (a === 'dock') { var order = ['r', 'l', 'b', 'f'], nx = order[(order.indexOf(T.dock) + 1) % 4]; T.dock = nx; try { localStorage.setItem('tgeo_scrdock', nx); } catch (x) {} dockApply(); toast({ r: '◨ ชิดขวา', l: '◧ ชิดซ้าย', b: '⬓ ด้านล่าง', f: '⛶ เต็มจอ (บังโจทย์ชั่วคราว)' }[nx], 1500); }
+    if (a === 'close') { SCR.close(); return; }
     ui();
   });
-  window.addEventListener('resize', size);
-  ui(); setTimeout(size, 0);
+  var grip = $('.scrgrip', el), gs = null;
+  grip.addEventListener('pointerdown', function (e) { e.preventDefault(); gs = { x: e.clientX, y: e.clientY, w: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scrw')), h: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scrh')) }; try { grip.setPointerCapture(e.pointerId); } catch (x) {} });
+  grip.addEventListener('pointermove', function (e) { if (!gs) return; if (T.dock === 'r') T.bw = gs.w - (e.clientX - gs.x); else if (T.dock === 'l') T.bw = gs.w + (e.clientX - gs.x); else if (T.dock === 'b') T.bh = gs.h - (e.clientY - gs.y); dockApply(); });
+  grip.addEventListener('pointerup', function () { gs = null; });
+  var onRs = function () { dockApply(); };
+  window.addEventListener('resize', onRs);
+  SCR.go = function (k, qt) { if (cur) return; SCR.key = k; D = SCR.data[k] = SCR.data[k] || { s: [], redo: [], bg: D.bg }; $('.scrq', el).textContent = String(qt || '').slice(0, 160); redraw(); ui(); scrMark(); };
+  SCR.close = function () { window.removeEventListener('resize', onRs); el.remove(); SCR.el = null; ['l', 'r', 'b', 'f'].forEach(function (d) { document.body.classList.remove('scr-dock-' + d); }); scrMark(); };
+  ui(); dockApply(); scrMark();
 }
-function scrMark() { $$('.scrbtn').forEach(function (b) { var d = SCR.data[b.dataset.k], has = d && d.s.length; b.innerHTML = '✏️ กระดาษทด' + (has ? ' <i>•</i>' : ''); }); }
+function scrMark() { $$('.scrbtn').forEach(function (b) { var d = SCR.data[b.dataset.k], has = d && d.s.length; b.innerHTML = '✏️ กระดาษทด' + (has ? ' <i>•</i>' : ''); b.classList.toggle('on', !!SCR.el && b.dataset.k === SCR.key); }); }
 /* ---------------- /กระดาษทด ---------------- */
 
 /* ---------------- content ---------------- */
